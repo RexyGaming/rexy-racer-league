@@ -1,4 +1,6 @@
 'use strict';
+// Stamped on the check worker's URL so a reloaded editor never runs a cached check.js.
+const BOOT = Date.now();
 // ============================================================
 // Rexy Racer level editor.
 // Draw roads (smooth curves, straight lines or snap-together track pieces,
@@ -283,7 +285,7 @@ const TOOLS = [
   { id: 'coin', key: 'O', name: 'Coin', help: 'Click to place a coin. The check gives each coin 0–3 stars for the skill it takes: tight gaps and detours off the racing line score, freebies on the line don\'t. Watch the Clappy probe to find tight spots.' },
   { sep: true },
   { id: 'checkpoint', key: 'P', name: 'Check&shy;point', help: 'Trial levels: Clappy must pass through every checkpoint circle before the finish counts. Use them to stop short cuts.' },
-  { id: 'gate', key: 'N', name: 'Gate', help: 'League levels: a line right across the track that has to be <b>crossed</b> each lap — go wide round the outside and you miss it. Click the road to drop one; it lines itself up and faces the way you drive. <b>Gate 1 is the start/finish line</b> and ends each lap. <b>Q</b>/<b>E</b> rotate, length and direction in Selection.' },
+  { id: 'gate', key: 'N', name: 'Gate', help: 'League levels: the <b>start/finish line</b>, drawn right across the track. Click the road to drop one; it lines itself up and faces the way you drive. Laps count themselves off the course now, so <b>one line is all a League course needs</b> — any further gates do nothing. <b>Q</b>/<b>E</b> rotate, length and direction in Selection.' },
   { id: 'start', key: 'S', name: 'Start', help: 'Click to move the start.' },
   { id: 'finish', key: 'F', name: 'Finish', help: 'Click to move the finish. The strip lines itself up with the road; <b>Q</b>/<b>E</b> to adjust.' },
   { sep: true },
@@ -887,7 +889,7 @@ function popPiece() { const r = selRoad(); if (r && r.kind === 'pieces' && r.pie
 // starting from whichever point on it is nearest the start.
 function autoGates(n) {
   const roads = CR.filter(Boolean);
-  if (!roads.length) { toast('Gates follow a drawn road \u2014 there are none yet.'); return; }
+  if (!roads.length) { toast('The start/finish line follows a drawn road \u2014 there are none yet.'); return; }
   let road = roads[0];
   for (const r of roads) if (RacerGen.polyLen(r.p) > RacerGen.polyLen(road.p)) road = r;
   // rotate the polyline so it begins at the point nearest the start
@@ -900,7 +902,9 @@ function autoGates(n) {
   const g = RacerGen.gatesRound(pts, clamp(Math.round(n), 1, 12), road.w, P.level.edgePad || 0, WORLD);
   mutate(() => { P.gates = g; if (P.level.mode !== 'league') P.level.mode = 'league'; });
   select(null); renderLevel();
-  toast(g.length + ' gates laid round the course. Gate 1 is the start/finish line \u2014 drag any that sit badly, and check the chevrons point the way you drive.');
+  toast(g.length === 1
+    ? 'Start/finish line laid across the road by the start. Drag it if it sits badly, and check the chevrons point the way you drive.'
+    : g.length + ' gates laid round the course. Only gate 1 is used, as the start/finish line \u2014 the rest do nothing now that laps count themselves.');
 }
 
 function autoCheckpoints() {
@@ -1309,7 +1313,7 @@ function runCheck() {
   if (checkBusy) { checkQueued = true; return; }
   if (!worker) {
     try {
-      worker = new Worker('check-worker.js');
+      worker = new Worker('check-worker.js?v=' + BOOT);
       worker.onmessage = onCheck;
       worker.onerror = e => { checkBusy = false; $('checkStatus').textContent = 'Check failed: ' + (e.message || 'worker error'); };
     } catch (e) { $('checkStatus').textContent = 'Checking needs the editor served over http (it is on localhost and GitHub Pages).'; return; }
@@ -1456,17 +1460,17 @@ function renderTool() {
   }
   if (UI.tool === 'gate') {
     const lv = P.level;
-    const n = h('input', { type: 'number', min: 1, max: 12, step: 1, value: String(Math.max(2, P.gates.length || 3)) });
     box.append(
       h('div', { class: 'cols2' },
-        h('div', null, h('label', null, 'How many gates'), n),
         field('Laps', () => lv.laps, v => lv.laps = Math.max(1, Math.round(v)), { min: 1, max: 20, step: 1 })),
       h('div', { class: 'row' },
-        h('button', { onclick: () => autoGates(parseFloat(n.value) || 3) }, 'Spread round the course'),
+        h('button', { onclick: () => autoGates(1) }, 'Lay the line at the start'),
         h('button', { class: 'danger', onclick: () => { if (P.gates.length && confirm('Remove all ' + P.gates.length + ' gates?')) { mutate(() => P.gates = []); select(null); } } }, 'Clear all')),
-      h('p', { class: 'hintp' }, P.gates.length
-        ? P.gates.length + ' gates \u00b7 ' + lv.laps + ' laps. Order only decides which one is the line \u2014 gate 1. Use Earlier / Later in Selection to change it.'
-        : 'No gates yet. Click the road to place them, or spread them round automatically. A League course needs the line plus at least one more gate.'));
+      h('p', { class: 'hintp' }, !P.gates.length
+        ? 'No start/finish line yet. Click the road to place one, or lay it at the start automatically. Laps count themselves off the course \u2014 the line is what gets drawn across the track and ends each lap.'
+        : P.gates.length === 1
+          ? 'Start/finish line \u00b7 ' + lv.laps + ' laps. Laps count themselves off the course, so this is the only gate the course needs.'
+          : P.gates.length + ' gates \u00b7 ' + lv.laps + ' laps. Only gate 1 is used, as the start/finish line \u2014 the other ' + (P.gates.length - 1) + ' do nothing. Use Earlier / Later in Selection to pick the line, and delete the rest.'));
     if (lv.mode !== 'league')
       box.append(h('p', { class: 'hintp danger' }, 'This level is still a time trial \u2014 placing a gate switches it to League. You can switch back in Level settings.'));
   }
@@ -1483,7 +1487,7 @@ function renderSel() {
     box.append(h('p', { class: 'hintp' }, 'Nothing selected.'),
       h('p', { class: 'hintp' }, P.roads.length + ' road' + (P.roads.length === 1 ? '' : 's') + (P.level.kerbs.length ? ' + traced maze' : '') +
         ' · ' + furn + ' furniture · ' + P.coins.length + ' coins · ' +
-        (P.level.mode === 'league' ? P.gates.length + ' gates · ' + P.level.laps + ' laps'
+        (P.level.mode === 'league' ? (P.gates.length === 1 ? 'start/finish line' : P.gates.length + ' gates') + ' · ' + P.level.laps + ' laps'
                                    : P.checkpoints.length + ' checkpoints')));
     return;
   }

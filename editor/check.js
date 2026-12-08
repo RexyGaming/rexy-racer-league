@@ -38,7 +38,9 @@ MinHeap.prototype.pop = function () {
 function analyse(raw) {
   const C = root.RacerCore, R = C.RULES, W = C.buildWorld(raw), L = W.L;
   const out = { issues: [], coins: [], checkpoints: [], gates: [], grid: null, line: null, medals: null, stats: {} };
-  const LEAGUE = L.mode === 'league' && L.gates.length > 1;
+  // Laps are counted off the course itself now, so a League course needs a
+  // road to go round, not a set of gates to pass through.
+  const LEAGUE = L.mode === 'league' && L.roads.length > 0;
   const issue = (level, msg, at) => out.issues.push({ level, msg, at: at || null });
 
   if (!L.roads.length && !L.kerbs.length) {
@@ -150,20 +152,39 @@ function analyse(raw) {
   // A League lap: start, every gate in turn, then back over the line. Order
   // matters here in a way it never does for checkpoints - a lap is a loop, so
   // the route has to come back to where it set off.
+  // Waypoints spaced round the course's own centreline, finishing back at the
+  // start/finish line. There are no gates to aim at any more, so what has to
+  // be proved is that the whole loop can actually be driven - forcing the
+  // route through points all the way round is what stops a short cut across
+  // the middle of a figure of eight from passing as a lap.
+  function loopWaypoints() {
+    const road = L.roads[0];
+    if (!road || road.p.length < 8) return [];
+    const p = road.p, out = [];
+    const STEPS = 8;
+    for (let k = 1; k < STEPS; k++) {
+      const q = p[Math.floor(p.length * k / STEPS)];
+      out.push({ at: q, cells: disc(q[0], q[1], Math.max(cell * 1.6, 60)) });
+    }
+    if (L.gates.length)
+      out.push({ at: C.gateInfo(L.gates[0]).mid, cells: gateCells(L.gates[0]) });
+    else
+      out.push({ at: L.start, cells: disc(L.start[0], L.start[1], Math.max(cell * 1.6, 60)) });
+    return out;
+  }
   function lapRoute(pass) {
     const seeds = disc(L.start[0], L.start[1], Math.max(cell * 1.6, 60)).filter(pass);
     if (!seeds.length) return { ok: false, why: 'start', reach: null, path: [], len: 0 };
-    const order = [];
-    for (let i = 1; i < L.gates.length; i++) order.push(i);
-    order.push(0);                                   // the line closes the lap
+    const order = loopWaypoints();
+    if (!order.length) return { ok: false, why: 'road', reach: null, path: [], len: 0 };
     let from = seeds, len = 0, reach = null;
     const path = [];
-    for (const gi of order) {
+    for (const w of order) {
       const D = dijkstra(pass, from);
       if (!reach) reach = D.dist;
       let best = null;
-      for (const q of gateCells(L.gates[gi])) if (D.dist[q] < (best ? best.d : Infinity)) best = { q, d: D.dist[q] };
-      if (!best) return { ok: false, why: 'gate', missing: gi, reach, path, len };
+      for (const q of w.cells) if (D.dist[q] < (best ? best.d : Infinity)) best = { q, d: D.dist[q] };
+      if (!best) return { ok: false, why: 'gap', at: w.at, reach, path, len };
       const seg = [];
       for (let q = best.q; q !== -1; q = D.prev[q]) seg.push(q);
       for (let k = seg.length - 1; k >= 0; k--) path.push(seg[k]);
@@ -180,8 +201,10 @@ function analyse(raw) {
 
   if (!LEAGUE && !L.checkpoints.length)
     issue('warn', 'No checkpoints: the run ends as soon as Clappy reaches the finish, however he got there. Add a few along the route.');
-  if (L.mode === 'league' && L.gates.length < 2)
-    issue('err', 'A League course needs the start/finish line plus at least one more gate — with only the line, the first inch of movement would finish a lap. It will be played as a time trial until there are two.');
+  if (L.mode === 'league' && !L.gates.length)
+    issue('err', 'A League course needs a start/finish line — place one with the Gate tool. Laps count themselves, but the line is what gets drawn across the track.');
+  if (L.mode === 'league' && L.gates.length > 1)
+    issue('warn', 'Only the first gate is used now, as the start/finish line. Laps are counted off the course itself, so the other ' + (L.gates.length - 1) + ' do nothing — delete them to save confusion.');
 
   if (LEAGUE) {
     // Gates are lines, so the two things that can be wrong with one are that it
@@ -206,8 +229,10 @@ function analyse(raw) {
     });
     const S2 = lapRoute(survive), Cl2 = lapRoute(clean);
     const lap = Cl2.ok ? Cl2 : S2.ok ? S2 : null;
-    if (!S2.ok && S2.why === 'gate')
-      issue('err', (S2.missing === 0 ? 'The start/finish line' : 'Gate ' + (S2.missing + 1)) + ' can\'t be reached from the one before it.', L.gates[S2.missing] ? C.gateInfo(L.gates[S2.missing]).mid : null);
+    if (!S2.ok && S2.why === 'road')
+      issue('err', 'A League course needs one road drawn right round as a loop.');
+    else if (!S2.ok && S2.why === 'gap')
+      issue('err', 'The lap cannot be driven right round — the course is broken somewhere about here.', S2.at);
     else if (!Cl2.ok && S2.ok)
       issue('warn', 'No clean lap: every way round has to leave the road somewhere. In League that is survivable — it just costs a lot of time.');
     else if (Cl2.ok)

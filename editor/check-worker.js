@@ -1,5 +1,9 @@
 // Runs the level check off the main thread so the editor never stalls.
-importScripts('../games/racer/core.js', 'check.js');
+// The ?v= the editor stamps on this worker's URL is handed on to the scripts it
+// imports: importScripts goes through the HTTP cache, and without this an edited
+// check.js keeps being served from it long after the page has been reloaded.
+const V = location.search || '';
+importScripts('../games/racer/core.js' + V, 'check.js' + V);
 
 onmessage = (e) => {
   const t0 = Date.now();
