@@ -136,6 +136,9 @@ const IS_DRAFT = LEVEL_ID === 'draft';
 const DRAFT_KEY = 'rexyRacerDraft';
 const IN_ARCADE = !IS_DRAFT && (function(){ try { return window.parent !== window; } catch(e){ return false; } })();
 const SCORE_BASE = 600000;   // must match games.json -> score.base
+// A time trial posts base-minus-milliseconds so that faster is a higher
+// score, which means a score read back off the board turns into a time again.
+const scoreTime = v => ((SCORE_BASE - v)/1000).toFixed(2)+'s';
 
 // League is a different game played on the same engine: a continuous loop of a
 // course, nothing fatal, and everything that goes wrong costs you speed instead
@@ -1012,7 +1015,6 @@ function menuExtra(){
   if(TRACK.blurb) h+='<div class="sub blurb">'+esc(TRACK.blurb)+'</div>';
   h+=carPicker();
   h+=ghostRow();
-  h+=exitRow();
   h+='<div class="postrow"><button class="seg sm'+(soundOn?' on':'')+'" data-m="snd">'
     +(soundOn?'\ud83d\udd0a Sound on':'\ud83d\udd07 Sound off')+'</button></div>';
   if(IN_ARCADE) h+='<div class="note arcnote"></div>';
@@ -1047,11 +1049,11 @@ function carPicker(){
     + (CARS.statNote?'<div class="note">'+esc(CARS.statNote)+'</div>':'')
     + '</div>';
 }
-function exitRow(){
-  return IN_ARCADE ? '<div class="postrow"><button class="seg sm" data-m="exit">\u2190 Exit to arcade</button></div>' : '';
-}
+// Kit 1.6.7 puts an exit button on the title and pause cards itself, so the
+// menu card no longer needs one of ours. The result card still does - that one
+// is the racer's own - and it calls this.
 function exitToArcade(){
-  // the arcade routes on its own hash, so clearing it puts the grid back
+  if(rp && rp.exit){ rp.exit(); return true; }       // the kit releases pointer lock first
   try{ window.parent.location.hash=''; return true; }catch(e){ return false; }
 }
 function ghostRow(){
@@ -1260,9 +1262,22 @@ async function postRun(q){
   try{
     const res=await window.RexyArcade.submit(r.total, control, typed);
     saveLocal(q, (res.nameIgnored?'':typed) || window.RexyArcade.displayName || 'You');
+    // The board holds one row per player per control, so the rank that comes
+    // back is their place on the control they just played, not a count of
+    // every run in the game. A run slower than their own best does not move
+    // them, and res.improved says which happened - older databases send
+    // neither field, so say less rather than something untrue.
+    // Name the board the rank is measured against, which on a League course
+    // is the hand-wheels board rather than the one control they drove.
+    const where = res.board==='all'    ? ' on the board'
+                : res.board==='wheels' ? ' on the hand-wheels board'
+                : ' on the '+ctlName(res.control||control)+' board';
     r.note=(res.nameIgnored
       ? 'Posted as '+(window.RexyArcade.displayName||'your account')+' \u2014 the leaderboard database has not had the guest-name update yet. '
-      : '')+'Posted \u2014 #'+res.rank+' on the global board.';
+      : '')
+      +(res.improved===false
+        ? 'Posted \u2014 but your best'+where+' is still '+scoreTime(res.best)+', at #'+res.rank+'.'
+        : 'Posted \u2014 #'+res.rank+where+'.');
     r.err=false; r.posted=true;
     // The control is the player's own call and they make it here, after the
     // ghost has already gone on a shelf. If they picked a different one, move it.
@@ -2124,12 +2139,22 @@ async function arcadeBridge(){
         // The board ranks high-to-low, so a time trial submits base minus the
         // elapsed milliseconds. games.json turns it back into a time for display.
         const score = Math.max(0, SCORE_BASE - Math.round(totalSeconds * 1000));
+        // Which board the rank we get back should be measured against. A
+        // League course is driven on hand-wheels and its board opens on the
+        // hand-wheels filter, so rank it there - otherwise a Hammerhead time
+        // would come back ranked against Hammerhead alone and the player
+        // would read a different number off the board in front of them. Both
+        // this and games.json's board.control come from the level being
+        // League, so they cannot drift apart.
+        const board = IS_LEAGUE ? 'wheels' : null;
         const r = await Rexy.submitScore(GAME_ID, control, score, {
           meta: { total_ms: Math.round(totalSeconds * 1000), track: GAME_ID },
-          playerName: playerName || null
+          playerName: playerName || null,
+          board: board
         });
         try {
-          window.parent.postMessage({ type: 'rexy:gameover', id: GAME_ID, score, control, rank: r.rank }, location.origin);
+          window.parent.postMessage({ type: 'rexy:gameover', id: GAME_ID, score,
+                                      control, board: board, rank: r.rank }, location.origin);
         } catch (e) {}
         return r;
       }

@@ -64,9 +64,10 @@ At the end of a run the card tells you whether the ghost was beaten, and holds y
 time with a nudge that it is **not posted yet**. Post it, or walk away and lose it.
 
 ### Exit to arcade
-On the menu and on the result card. **Not in the pause menu yet** — the pause card
-lives in the shared Rexy Players kit, which belongs to the Pea Shooter chat; I have
-asked them for the change so every game in the arcade gets the button at once.
+On the title card, the pause menu and the result card. The first two now come from
+the Rexy Players kit itself (1.6.7), so every game in the arcade gets them, and they
+only appear when the game is running inside the arcade — open a level on its own and
+there is nowhere to go back to, so there is no button.
 
 ### 2P ghost mode
 In two-player the Ghost button means something different: it decides whether you two
@@ -78,11 +79,22 @@ collide. Ghost on, you drive straight through each other.
 
 - **Posting a score posts it for real.** The leaderboard talks to the live Supabase
   project, so a time you lay down from your Mac lands on the real board.
-- The leaderboard itself is the next job and is not done: one row per player *per
-  control*, with the League board defaulting to hand-wheels. Right now it still shows
-  one best row per player.
+- **The leaderboard is now one row per player per control.** The League board opens
+  on a new **Hand-wheels** filter, which means Rexy Wheels and Hammerhead together —
+  a League time is a hand-wheel time. Every control is still in the dropdown, and
+  Keyboard has been added to it.
+  This half needs `db/migration-per-control.sql` run in the Supabase SQL editor
+  before it does anything. Until then the Hand-wheels filter is simply empty rather
+  than broken, and every other filter behaves exactly as it does today. Nothing on
+  the existing board changes when you run it: every score posted so far is a Rexy
+  Wheels score, so nobody yet holds a second row.
+  That file also contains the keyboard migration, so it replaces
+  `migration-keyboard.sql` — run this one and you are up to date either way.
 - League ghosts are local-only so far. The hook for racing someone else's ghost off
   the board is in place (`CHALLENGE`) and empty.
+- The rank a posted run reports back is now the rank on the board you are actually
+  looking at. It used to count every raw run in the game on any control, so it could
+  tell you that you were ninth on a run that had just put you top.
 - `games/racer/rexy-players.js`, `games/pea-shooter/rexy-players.js` and
   `lib/players/rexy-players.js` are in here because the game will not load without
   them — but they are the Pea Shooter chat's to own and push, not mine.

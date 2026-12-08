@@ -126,8 +126,25 @@ def main(path):
     if thumb_rel:
         entry['thumb'] = thumb_rel
     entry['url'] = ENGINE_URL % lid
+
+    # A League course is driven on hand-wheels, so its board opens on the
+    # hand-wheels filter rather than on everything. Derived from the level
+    # itself so a new League course never has to remember to say so, and so
+    # this can never disagree with what the engine posts its scores against.
+    if doc.get('mode') == 'league':
+        entry.setdefault('board', {})
+        entry['board']['control'] = 'wheels'
+        entry['board'].setdefault('note',
+            'The League board opens on the hand-wheels filter: a League time is'
+            ' a hand-wheel time. Every control is still there in the dropdown.')
+    elif isinstance(entry.get('board'), dict) and entry['board'].get('control') == 'wheels':
+        # it used to be a League course and is not any more
+        entry['board'].pop('control', None)
+        if not entry['board']:
+            entry.pop('board')
+
     # keep a readable key order in the manifest
-    order = ['id', 'title', 'description', 'credit', 'thumb', 'url', 'inputs', 'score', 'status']
+    order = ['id', 'title', 'description', 'credit', 'thumb', 'url', 'inputs', 'board', 'score', 'status']
     games[games.index(entry)] = {k: entry[k] for k in order if k in entry} | {k: v for k, v in entry.items() if k not in order}
 
     with io.open(gpath, 'w', encoding='utf-8', newline='\n') as f:

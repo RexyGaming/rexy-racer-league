@@ -118,6 +118,10 @@
       "rexy_wheels",
       "mouse"
     ],
+    "board": {
+      "control": "wheels",
+      "note": "The League board opens on the hand-wheels filter: a League time is a hand-wheel time. Every control is still there in the dropdown."
+    },
     "score": {
       "type": "time",
       "base": 600000,

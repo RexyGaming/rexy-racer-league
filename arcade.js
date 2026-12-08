@@ -27,6 +27,19 @@ let currentUser = null, currentProfile = null;
 let GAMES = [], activeGame = null;
 let filterControl = "all", filterPeriod = "all";
 
+// Which control filter a board opens on. A game says so in games.json with
+// board.control -- Rexy Racer League sets "wheels", because a League time is a
+// hand-wheel time and that is the board people come to look at. Anything that
+// does not say opens on "all".
+const defaultFilter = (g) => (g && g.board && g.board.control) || "all";
+
+// How to name a board in a sentence. "all" is just the board; the hand-wheels
+// group reads as itself; a single control keeps its proper capitals.
+const boardPhrase = (f) =>
+  f === "all"    ? "on the board" :
+  f === "wheels" ? "on the hand-wheels board" :
+                   `on the ${Rexy.controlLabel(f)} board`;
+
 // ---------- helpers ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -234,9 +247,10 @@ async function hydrateThumbs() {
 
 // ---------- leaderboard panel ----------
 function renderControlFilter() {
-  el.fControl.innerHTML =
-    `<option value="all">All controls</option>` +
-    Rexy.CONTROLS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
+  // CONTROL_FILTERS is "all", the hand-wheels group, then every control, so
+  // the whole list comes from the SDK and a new control appears here on its own.
+  el.fControl.innerHTML = Rexy.CONTROL_FILTERS
+    .map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
   el.fControl.value = filterControl;
 }
 el.fControl.onchange = () => { filterControl = el.fControl.value; loadBoard(); };
@@ -265,10 +279,19 @@ async function loadBoard() {
           <td><span class="tag">${esc(Rexy.controlLabel(r.control))}</span></td>
         </tr>`).join("");
     }
-    const mine = meId ? rows.find((r) => r.user_id === meId) : null;
-    boardSay(mine ? `Your best here: #${mine.rank} · ${formatScore(activeGame, mine.score)}`
-                  : (currentUser ? "No score from you on this filter yet."
-                                 : "Sign in to appear on the board."));
+    // One row per player per control, so a player can hold several rows on a
+    // filter that spans more than one control. Point at their best of them,
+    // and name the control, because that is what the row is for.
+    const ours = meId ? rows.filter((r) => r.user_id === meId) : [];
+    const mine = ours[0] || null;          // rows arrive best-first
+    const spans = filterControl === "all" || filterControl === "wheels";
+    boardSay(
+      mine
+        ? `Your best here: #${mine.rank} · ${formatScore(activeGame, mine.score)}`
+          + (spans ? ` on ${Rexy.controlLabel(mine.control)}` : "")
+          + (ours.length > 1 ? ` · ${ours.length} of your controls on this board` : "")
+        : (currentUser ? "No score from you on this filter yet."
+                       : "Sign in to appear on the board."));
   } catch (e) {
     el.boardBody.innerHTML = `<tr class="emptyRow"><td colspan="4">Board unavailable.</td></tr>`;
     boardSay(humanError(e), true);
@@ -285,6 +308,7 @@ function openGame(g) {
   el.gCredit.textContent = g.credit || "";
   el.viewHome.classList.add("hidden");
   el.viewGame.classList.remove("hidden");
+  filterControl = defaultFilter(g);        // League opens on hand-wheels
   renderControlFilter();
   el.frame.src = g.url;
   loadBoard();
@@ -322,11 +346,18 @@ addEventListener("message", (e) => {
   if (!d || typeof d !== "object") return;
 
   if (d.type === "rexy:gameover" && activeGame && d.id === activeGame.id) {
-    if (d.control && d.control !== filterControl && filterControl !== "all") {
-      filterControl = "all"; renderControlFilter();      // don't hide their own run
+    // Don't hide their own run, and don't quote them a rank against a board
+    // they are not looking at. The game says which board it had its run ranked
+    // against (League: hand-wheels); if the filter in front of them does not
+    // cover the run, move to that board rather than to "all".
+    const ranked = d.board || d.control || "all";
+    if (d.control && !Rexy.filterCovers(filterControl, d.control)) {
+      filterControl = Rexy.filterCovers(ranked, d.control) ? ranked : d.control;
+      renderControlFilter();
     }
     loadBoard();
-    if (typeof d.rank === "number") boardSay(`Run submitted — you're #${d.rank}.`);
+    if (typeof d.rank === "number")
+      boardSay(`Run submitted — you're #${d.rank} ${boardPhrase(ranked)}.`);
   }
   if (d.type === "rexy:needsauth") { openDrawer(); say("Sign in to post a score to the global board."); }
 });
