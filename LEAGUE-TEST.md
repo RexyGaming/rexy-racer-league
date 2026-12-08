@@ -29,11 +29,17 @@ are all in there.
 
 ## What to try
 
+### The menu
+League no longer drops you straight into a race. **1 Player** and **2 Players** sit at
+the top of the title card, and either one takes you to a setup card first.
+
 ### The car picker
-Only League levels have one — the older courses are unchanged. It is on the menu,
-below the Play buttons.
+On the setup card, not the title card. Only League courses have one.
 
 - Twelve badges, four across. Tap one and the stat bars and the quip change with it.
+- In **2 Players** you each pick your own. The chips at the top say who is choosing;
+  tap the other chip to hand over. Selected cars carry a P1 or P2 badge, and a car one
+  of you is holding is greyed out for the other — you cannot both drive the same one.
 - **F1 Racer** is the only one with the new art: the 3D pixel badge in the picker and
   the animated sprite on the track. The other eleven use the flat badge for both until
   you send me their gifs.
@@ -44,8 +50,11 @@ The names, quips and numbers all live in `games/racer/cars.json`, not in the cod
 edit that file, reload, done. They are for show: every car has identical speed and
 handling, because they are all driven by the Rexy Wheels.
 
-### 1P ghost mode
-The **Ghost** button is on the menu.
+### Ghosts
+There is no Ghost button on a League course any more — League *is* ghost racing, so it
+is always on. In a 1 Player race the setup card asks **which** ghost you are going
+after, listing every one on the shelf for that course, quickest first. The old button
+is still there on the six trial courses, where it means what it always did.
 
 - Your first run has nothing to race — it just records.
 - From the second run on you are racing your own best time. The ghost is translucent,
@@ -59,6 +68,21 @@ The **Ghost** button is on the menu.
   ghost follows you to the right one.
 - Ghosts live in that browser's storage, so your Mac starts with an empty shelf.
 
+### League One, rebuilt
+Ten laps of a figure of eight, about twelve seconds a lap. There are **no gates and no
+checkpoints**: laps are counted off the course itself, so there is nothing to aim at
+and nothing to miss. Driving it backwards over the line subtracts exactly what driving
+it forwards added, and cutting across the middle of the eight earns you nothing — you
+have to come back to where you left the road.
+
+Where the course crosses itself there is now a **bridge**. One side of the lap takes
+you over the top; the other takes you into the tunnel underneath, where you vanish
+for about four tenths of a second and come out the far side. Your ghost does the same.
+You can still see yourself on the minimap while you are under there.
+
+Worth a look: drive at the bridge from both directions, and try cutting the middle of
+the eight to check it gives you nothing.
+
 ### Laying your score down before you leave
 At the end of a run the card tells you whether the ghost was beaten, and holds your
 time with a nudge that it is **not posted yet**. Post it, or walk away and lose it.
@@ -69,9 +93,10 @@ the Rexy Players kit itself (1.6.7), so every game in the arcade gets them, and 
 only appear when the game is running inside the arcade — open a level on its own and
 there is nowhere to go back to, so there is no button.
 
-### 2P ghost mode
-In two-player the Ghost button means something different: it decides whether you two
-collide. Ghost on, you drive straight through each other.
+### 2 Players in League
+You never collide. Neither of you can shove the other off, so both times stand up on
+their own, and you both get the chance to post afterwards. On the trial courses the
+Ghost button still decides whether the two of you are solid.
 
 ---
 

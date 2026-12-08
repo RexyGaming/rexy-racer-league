@@ -112,7 +112,7 @@
   {
     "id": "league-one",
     "title": "Rexy Racer — League One",
-    "description": "Three laps, four gates, one crossover. Nothing here can kill you — it just costs you speed.",
+    "description": "Ten laps of a figure of eight, over the bridge one way and under it the other.",
     "url": "games/racer/index.html?level=league-one",
     "inputs": [
       "rexy_wheels",
