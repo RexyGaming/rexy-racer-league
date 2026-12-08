@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Rexy Players kit: racing demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#20304a;font-family:Fredoka,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block}
+.lap{position:absolute;left:calc(16px + var(--sl));top:16px;color:#fff;font-size:20px;font-weight:700;background:rgba(0,0,0,.4);border-radius:12px;padding:6px 12px}
+.rxp-pane[data-i="1"] .lap{left:auto;right:76px}
+/* a racing look: the kit's colours are all variables */
+:root{--rxp-accent:#336699;--rxp-accent-hi:#4f8fcb;--rxp-accent-dark:#1f4266;--rxp-title:#1f4266;--rxp-ink:#142235;--rxp-card:#f2f6fb;--rxp-card-menu:#e3ecf7;
+  --rxp-head:#142235;--rxp-head-hi:#28406a;--rxp-p1:#ce2a7c;--rxp-p2:#f6be1a;--rxp-divider:#0a0d12;
+  --rxp-knob1:radial-gradient(circle at 35% 30%,#ffd0e6,#ce2a7c);--rxp-knob2:radial-gradient(circle at 35% 30%,#fff1c0,#f6be1a)}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script type="module">
+import { createPlayers } from './rexy-players.js';
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+const ONE = new URLSearchParams(location.search).has('one');   // ?one = a 1-player-only game, like Rexy Racer
+
+// ---- the track: a ring between two ellipses, in world units ----
+const W = 1000, H = 640, CX = 500, CY = 320, OUT = [440, 280], IN = [300, 150];
+const ell = (x, y, [a, b]) => ((x - CX) / a) ** 2 + ((y - CY) / b) ** 2;
+const onRoad = (x, y) => ell(x, y, OUT) <= 1 && ell(x, y, IN) >= 1;
+const LAPS = 2;
+const racers = [0, 1].map(i => ({ i, x: CX, y: CY - 215 + i * 30, ang: 0, laps: 0, prog: 0, last: null, t: 0, off: 0, done: false }));
+const angOf = r => Math.atan2(r.y - CY, r.x - CX);
+
+const rp = createPlayers({
+  id: 'kitracer', canvas: cv, mode: 'move', players: ONE ? 1 : 2,
+  title: 'Kit Racer', mouseWord: 'Mouse or Rexy Wheels',
+  actions: [],                          // Rexy Racer has no buttons: the wheels (or stick) are everything
+  howTo: () => [['🏁', `Steer round the track: <b>${LAPS} laps</b>, clockwise.`], ['🌿', 'Stay on the road. Off it, you crawl.']],
+  pauseInfo: () => racers.slice(0, rp.count).map(r => `P${r.i + 1} lap ${Math.min(LAPS, r.laps + 1)}`).join(' · '),
+  onStart: () => racers.forEach((r, i) => Object.assign(r, { x: CX, y: CY - 215 + i * 30, laps: 0, prog: 0, last: null, t: 0, off: 0, done: false })),
+});
+const huds = [0, 1].map(i => { rp.pane(i).insertAdjacentHTML('beforeend', '<div class="lap"></div>'); return rp.pane(i).querySelector('.lap'); });
+
+let last = performance.now();
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  const views = [0, 1].slice(0, rp.count).map(i => rp.viewport(i));
+  for (const inp of rp.poll(dt)) {
+    const r = racers[inp.i], v = views[inp.i], s = Math.min(v.w / W, v.h / H);
+    if (r.done) continue;
+    // move mode: inp.move is in screen pixels, so one mouse count moves the marker one pixel on any screen
+    let dx = inp.move.x / s, dy = inp.move.y / s;
+    if (!onRoad(r.x, r.y)) { dx *= 0.25; dy *= 0.25; r.off += dt; }
+    r.x = Math.max(0, Math.min(W, r.x + dx)); r.y = Math.max(0, Math.min(H, r.y + dy));
+    if (dx || dy) r.ang = Math.atan2(dy, dx);
+    // laps: count the angle travelled clockwise round the centre
+    const a = angOf(r); if (r.last != null) { let d = a - r.last; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; r.prog += d; }
+    r.last = a; r.t += dt;
+    if (r.prog >= 2 * Math.PI) { r.prog -= 2 * Math.PI; r.laps++; if (r.laps >= LAPS) r.done = true; }
+  }
+  if (rp.state === 'play' && racers.slice(0, rp.count).every(r => r.done)) {
+    rp.end();
+    const res = racers.slice(0, rp.count).map(r => `<div class="sub">P${r.i + 1}: ${r.t.toFixed(2)} s</div>`).join('');
+    const win = rp.twoP ? `<div class="sub"><b>${racers[0].t < racers[1].t ? 'Player 1' : 'Player 2'} wins!</b></div>` : '';
+    rp.showCard(`<h2>Finished!</h2>${res}${win}<div class="rxp-modes"><button data-m="again">Race again</button><button class="ghost" data-m="menu">Menu</button></div>`,
+      m => m === 'again' ? rp.start(rp.count) : rp.menu());
+  }
+  // draw each player's view (2D: the whole track, scaled into their half)
+  const dpr = devicePixelRatio || 1;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#20304a'; g.fillRect(0, 0, cv.width, cv.height);
+  views.forEach((v, i) => {
+    const s = Math.min(v.w / W, v.h / H);
+    g.setTransform(dpr * s, 0, 0, dpr * s, dpr * (v.x + (v.w - W * s) / 2), dpr * (v.y + (v.h - H * s) / 2));
+    g.fillStyle = '#4c8a3a'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#5a6270'; g.beginPath(); g.ellipse(CX, CY, ...OUT, 0, 0, 7); g.fill();
+    g.fillStyle = '#4c8a3a'; g.beginPath(); g.ellipse(CX, CY, ...IN, 0, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.moveTo(CX, CY - OUT[1]); g.lineTo(CX, CY - IN[1]); g.stroke();
+    racers.slice(0, rp.count).forEach(r => {
+      g.save(); g.translate(r.x, r.y); g.rotate(r.ang);
+      g.fillStyle = r.i ? '#f6be1a' : '#ce2a7c'; g.strokeStyle = r.i === i ? '#fff' : 'rgba(255,255,255,.4)'; g.lineWidth = 3;
+      g.beginPath(); g.roundRect(-16, -10, 32, 20, 6); g.fill(); g.stroke(); g.restore();
+    });
+    const r = racers[i]; huds[i].textContent = `${rp.twoP ? 'P' + (i + 1) + ' · ' : ''}Lap ${Math.min(LAPS, r.laps + 1)}/${LAPS} · ${r.t.toFixed(1)}s`;
+  });
+}
+const resize = () => { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; };
+addEventListener('resize', resize); resize();
+window.rp = rp; window.racers = racers;   // for testing
+rp.menu(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

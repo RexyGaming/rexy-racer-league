@@ -1,0 +1,2164 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Rexy Racer</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* The menus and controls are the shared Rexy Players kit, themed here in the
+     arcade's own colours. P1 is red and P2 is blue throughout - badges, thumb
+     sticks and Clappy's own stripes - so you always know which one is yours. */
+  :root{
+    --rxp-accent:#336699; --rxp-accent-hi:#4f8fcb; --rxp-accent-dark:#1f4266;
+    --rxp-title:#1f4266; --rxp-ink:#142235; --rxp-card:#f2f6fb; --rxp-card-menu:#e3ecf7;
+    --rxp-head:#121821; --rxp-head-hi:#243449; --rxp-divider:#0a0d12;
+    --rxp-p1:#d7342c; --rxp-p2:#4f8fcb;
+    --rxp-knob1:radial-gradient(circle at 35% 30%,#ffc9c4,#d7342c 55%,#8e1c17);
+    --rxp-knob2:radial-gradient(circle at 35% 30%,#cfe6ff,#4f8fcb 55%,#24547f);
+    --bg:#0d1015; --ink:#e8edf5; --dim:#8b97a8; --accent:#ffc233; --bad:#ff3b30;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%; background:var(--bg); color:var(--ink);
+    font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:none}
+  body.hide-cursor{cursor:none}
+  canvas{display:block; position:absolute; inset:0}
+
+  /* ---- the HUD: one copy per player, inside the kit's pane, so it splits with the screen ---- */
+  .hud{position:absolute; top:calc(10px + var(--st,0px)); left:calc(16px + var(--sl,0px)); right:16px;
+       display:flex; gap:24px; align-items:baseline; pointer-events:none;
+       font-family:var(--rxp-font,inherit); text-shadow:0 2px 10px rgba(0,0,0,.95)}
+  .rxp-pane[data-i="1"] .hud{left:16px; right:calc(16px + var(--sr,0px))}
+  .hud .lbl{font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim)}
+  .hud .val{font-size:28px; font-variant-numeric:tabular-nums; font-weight:600}
+  .hud .pen .val{color:var(--bad)}
+  .hud .gap .val{color:#7ec4ff}
+  .hud .bon .val{color:var(--accent)}
+  .hud .take .val{color:var(--dim)}
+  .hud .spacer{flex:1}
+  .hud .pid{display:none; align-self:center; color:#fff; font-size:13px; font-weight:700;
+            padding:2px 10px; border-radius:8px; text-shadow:none}
+  .rxp-pane[data-i="0"] .pid{background:var(--rxp-p1)}
+  .rxp-pane[data-i="1"] .pid{background:var(--rxp-p2)}
+  .medal-strip{display:flex; gap:14px; font-variant-numeric:tabular-nums; font-size:12px; color:var(--dim)}
+  .medal-strip b{color:var(--ink); font-weight:600}
+  /* half as wide in split screen, so the row still fits: smaller, and the medal times go */
+  body.rxp-two .hud{gap:13px}
+  body.rxp-two .hud .val{font-size:20px}
+  body.rxp-two .hud .pid{display:block}
+  body.rxp-two .medal-strip{display:none}
+  .draftTag{position:absolute; left:50%; transform:translateX(-50%);
+    top:calc(12px + var(--st,0px)); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:#241a00; background:var(--accent); border-radius:6px; padding:3px 8px; z-index:11}
+
+  /* ---- the racer's own bits inside the kit's card ---- */
+  .rxp-card .lvhead{background:#121821; border-radius:16px; padding:11px 14px 12px; margin:0 0 12px}
+  .rxp-card .lvname{font:700 26px/1.15 var(--rxp-font,inherit); color:#fff; margin:2px 0 1px}
+  .rxp-card .lvby{font-size:12px; color:#aab8c8; font-style:italic}
+  .rxp-card .badges{display:flex; align-items:center; justify-content:center; gap:14px; margin-top:9px}
+  .rxp-card .badges img{display:block; width:auto; height:34px}
+  .rxp-card .medals{display:flex; gap:8px; justify-content:center; margin:0 0 14px}
+  .rxp-card .medals div{flex:1; background:rgba(255,255,255,.55); border-radius:12px; padding:6px 4px;
+    font-variant-numeric:tabular-nums}
+  .rxp-card .medals span{display:block; font-size:10px; letter-spacing:.14em; text-transform:uppercase}
+  .rxp-card .medals b{font-size:19px}
+  .rxp-card .mg span{color:#8a6300} .rxp-card .ms span{color:#5d6b7a} .rxp-card .mb span{color:#9a5a28}
+  .rxp-card .boardWrap{max-height:28vh; overflow:auto; margin:4px 0 14px; text-align:left}
+  .rxp-card table.bd{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums}
+  .rxp-card table.bd th{font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#5d6b7a;
+    text-align:left; padding:5px 7px; border-bottom:2px solid rgba(0,0,0,.1); font-weight:700;
+    position:sticky; top:0; background:var(--rxp-card-menu)}
+  .rxp-card table.bd td{padding:5px 7px; font-size:14px; border-bottom:1px solid rgba(0,0,0,.07)}
+  .rxp-card table.bd td.pos{color:#5d6b7a; width:30px}
+  .rxp-card table.bd td.tm{text-align:right; font-weight:700}
+  .rxp-card table.bd tr.me td{color:#bc2270}
+  .rxp-card table.bd tr.pending td{color:#bc2270; background:rgba(188,34,112,.08)}
+  .rxp-card .blank{display:inline-block; min-width:96px; border-bottom:1px dashed #9aa8b8; opacity:.7}
+  .rxp-card .mdl{font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; font-weight:700}
+  .rxp-card .res{display:flex; gap:12px; justify-content:center; margin-bottom:6px}
+  .rxp-card .res .col{flex:1; min-width:0; background:rgba(255,255,255,.55); border-radius:14px; padding:12px 10px}
+  .rxp-card .res .who{font-size:13px; font-weight:700; color:#fff; border-radius:8px; padding:1px 9px; display:inline-block; margin-bottom:5px}
+  .rxp-card .res .w0{background:var(--rxp-p1)} .rxp-card .res .w1{background:var(--rxp-p2)}
+  .rxp-card .res .medalImg{width:74px; height:auto; display:block; margin:0 auto 2px}
+  .rxp-card .res .mname{font-size:12px; font-weight:700; letter-spacing:.16em; text-transform:uppercase}
+  .rxp-card .res .total{font-size:36px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1}
+  .rxp-card .res .brk{font-size:11px; color:#5d6b7a; font-variant-numeric:tabular-nums; margin-top:3px}
+  .rxp-card .won{font:700 19px var(--rxp-font,inherit); color:var(--rxp-title); margin:4px 0 12px}
+  .rxp-card .sub.blurb{text-transform:none; letter-spacing:0; font-style:italic}
+  .rxp-card .postrow{display:flex; gap:8px; align-items:center; justify-content:center; margin:6px 0; flex-wrap:wrap}
+  .rxp-card .postrow label{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:#5d6b7a}
+  .rxp-card input[type=text]{background:#fff; border:2px solid #c6d0de; color:var(--rxp-ink);
+    border-radius:10px; padding:8px 11px; font:600 15px var(--rxp-font,inherit); width:170px; text-align:center}
+  .rxp-card input[type=text]:focus{outline:0; border-color:var(--rxp-accent-hi)}
+  .rxp-card select.ctl{background:#fff; border:2px solid #c6d0de; color:var(--rxp-ink);
+    border-radius:10px; padding:7px 9px; font:600 13px var(--rxp-font,inherit); max-width:180px}
+  .rxp-card .note{font-size:12px; color:#5d6b7a; margin-top:8px; line-height:1.5}
+  .rxp-card .note.err{color:#b3261e; font-weight:600}
+  .rxp-card .sndrow{display:inline-flex; align-items:center; gap:7px; font-size:12px;
+    letter-spacing:.1em; text-transform:uppercase; color:#5d6b7a; cursor:pointer; margin-bottom:10px}
+  .hidden{display:none !important}
+  .carpick{margin:12px 0 4px}
+  .carpick .cargrid{display:grid; grid-template-columns:repeat(4,1fr); gap:9px; margin:8px 0 10px}
+  .carpick .car{padding:0; border:2px solid transparent; border-radius:50%; background:none;
+    cursor:pointer; line-height:0; opacity:.8; transition:opacity .12s, transform .12s}
+  .carpick .car img{width:100%; display:block; border-radius:50%; image-rendering:pixelated}
+  .carpick .car.iso{border-radius:12px}
+  .carpick .car.iso img{border-radius:10px}
+  .carpick .car.iso.on{box-shadow:0 0 0 3px rgba(79,143,203,.28)}
+  .carpick .car:hover{opacity:.9; transform:scale(1.06)}
+  .carpick .car.on{opacity:1; border-color:#4f8fcb; box-shadow:0 0 0 3px rgba(79,143,203,.28); transform:scale(1.06)}
+  .carname{font-weight:700; font-size:17px; text-align:center}
+  .carquip{font-style:italic; text-align:center; font-size:12.5px; color:#5d6b7a; margin:3px 0 8px; line-height:1.35}
+  .carstats{display:grid; grid-template-columns:auto 1fr 2.6em; gap:4px 9px; align-items:center;
+    font-size:11px; max-width:280px; margin:0 auto; color:#5d6b7a}
+  .carstats .bar{height:7px; background:rgba(0,0,0,.10); border-radius:4px; overflow:hidden}
+  .carstats .bar i{display:block; height:100%; background:#4f8fcb; border-radius:4px}
+  .carstats b{font-variant-numeric:tabular-nums; text-align:right; color:#33414f}
+  .unposted{margin:10px 0 2px; padding:8px 10px; border-radius:8px; text-align:center;
+    background:rgba(246,190,26,.16); color:#7a5c00; font-size:12.5px; line-height:1.4}
+</style>
+
+<canvas id="c"></canvas>
+
+<script src="core.js"></script>
+<script type="module">
+import { createPlayers } from './rexy-players.js';
+// ============================================================
+// Rexy Racer engine. One page plays every level:
+//   index.html?level=<id>   loads levels/<id>.json
+//   index.html?level=draft  plays the level editor's current draft (never posts scores)
+// Art and sound are shared by all levels (art.json, snd.json).
+// ============================================================
+const QS = new URLSearchParams(location.search);
+const LEVEL_ID = (QS.get('level') || 'rexy-racer-aco').replace(/[^a-z0-9_-]/gi, '');
+const IS_DRAFT = LEVEL_ID === 'draft';
+const DRAFT_KEY = 'rexyRacerDraft';
+const IN_ARCADE = !IS_DRAFT && (function(){ try { return window.parent !== window; } catch(e){ return false; } })();
+const SCORE_BASE = 600000;   // must match games.json -> score.base
+
+// League is a different game played on the same engine: a continuous loop of a
+// course, nothing fatal, and everything that goes wrong costs you speed instead
+// of the run. Trial levels never see any of it. Set once the level has loaded.
+const LG = RacerCore.LEAGUE;
+let IS_LEAGUE = false, GATES = [], GATE_INFO = [];
+
+let TRACK=null, ART={}, SND={}, W=null, GAME_ID='';
+
+const CFG = {
+  edgePad: 50,
+  markerR: RacerCore.RULES.markerR,
+  warnBand: RacerCore.RULES.warnBand,
+  obsKillDepth: RacerCore.RULES.obsKillDepth,
+  finishR: RacerCore.RULES.finishR,
+  cpR: RacerCore.RULES.cpR,
+  moveEps: 1.5,
+  bumpR: 0.95,          // two Clappys touch at this much of their drawn width
+  viewSpan: 1800,
+  maxStep: 1200,       // biggest single-event move we pass through unchanged, world units
+  warpStep: 4000,      // beyond this it cannot be a hand: a pointer warp, so ignore it
+  chompPeriod: 210,    // world units travelled per full chomp cycle
+  miniW: 230,
+  boardMax: 20,
+  tileWorld: 620,
+  grassTileWorld: 900,
+  lightStep: 0.75,     // red, then red-amber, then green
+  lightGo: 1.5,        // green + control handed over
+  lightEnd: 2.2,       // light fully faded
+  deathTime: 1.0,      // dissolve before the reset
+  zoomTime: 1.0,       // pulling back to show the whole level
+  celebrateTime: 2.0,  // fireworks, then the whole-level reveal
+  holdEnd: 2.0,        // extra seconds holding the final whole-logo frame (product placement)
+  grassFlat: '#28300d', roadFlat: '#423e39'   // the textures' own average colours
+};
+
+const PAL = {
+  cone:    {base:'#28231d', body:'#a95c3c', band:'#bdb7b1', tip:'#8d482a'},
+  barrel:  {rim:'#3a2a1e', body:'#553522', hoop:'#b5713a', top:'#704931'},
+  barrier: {body:'#716c66', edge:'#302d2b', light:'#8c8580'},
+  grave:   {stone:'#6b7481', shade:'#4a525d', mark:'#2a2f38'}
+};
+
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+let storageOK=true;
+const store={
+  get(k,d){ try{ const v=localStorage.getItem(k); return v===null?d:v; }catch(e){ storageOK=false; return d; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ storageOK=false; } }
+};
+
+const IMG={};
+let STK={};        // sticker images, by id
+let asphaltPat=null, grassPat=null;
+const AUD={};
+let soundOn=(store.get('rexySound','1')!=='0');
+let lastTick=0;
+function play(k,vol){
+  if(!soundOn||!AUD[k]) return;
+  try{ const a=AUD[k].cloneNode(); a.volume=(vol==null?1:vol); const pr=a.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+}
+function playDeath(){
+  // the slate cracks first - immediate feedback for the crash - then Clappy
+  // calls it: "end board", the way a tail slate actually goes.
+  play('die'+Math.floor(Math.random()*5), 1.0);
+  setTimeout(()=>play('endboard', 0.95), 190);
+}
+
+// Clappy's own voice, synthesised: a short noise burst through a bandpass is a
+// woody percussive clack, and two of them a beat apart read as "clap-pa".
+let AC=null;
+function ac(){
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC=null; } }
+  if(AC && AC.state==='suspended') AC.resume().catch(()=>{});
+  return AC;
+}
+function clack(at, freq, dur, gain){
+  const c=ac(); if(!c) return;
+  const n=Math.max(1,Math.floor(c.sampleRate*dur));
+  const buf=c.createBuffer(1,n,c.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.5);
+  const src=c.createBufferSource(); src.buffer=buf;
+  const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=freq; bp.Q.value=4.5;
+  const g=c.createGain(); g.gain.value=gain;
+  src.connect(bp); bp.connect(g); g.connect(c.destination);
+  src.start(at);
+}
+function sfxClappy(){
+  if(!soundOn) return;
+  const c=ac(); if(!c) return;
+  const t=c.currentTime;
+  clack(t,       2150, 0.055, 0.20);   // clap
+  clack(t+0.085, 1450, 0.075, 0.15);   // pa
+}
+// two Clappys colliding: a low woody thud, louder the harder the shove
+function sfxBump(k){
+  if(!soundOn) return;
+  const c=ac(); if(!c) return;
+  const t=c.currentTime;
+  clack(t, 420, 0.07, 0.12+0.16*k);
+  clack(t+0.02, 190, 0.1, 0.1+0.14*k);
+}
+function sfxCoin(){
+  if(!soundOn) return;
+  const c=ac(); if(!c) return;
+  const t=c.currentTime;
+  const o=c.createOscillator(), g=c.createGain();
+  o.type='square';
+  o.frequency.setValueAtTime(900,t);
+  o.frequency.exponentialRampToValueAtTime(1800,t+0.07);
+  g.gain.setValueAtTime(0.13,t);
+  g.gain.exponentialRampToValueAtTime(0.0008,t+0.17);
+  o.connect(g); g.connect(c.destination);
+  o.start(t); o.stop(t+0.19);
+}
+
+// ---------- geometry, built once the level has loaded ----------
+let B={x0:-1e4,y0:-1e4,x1:1e4,y1:1e4};
+let ROAD_PATHS=[], KERB_PATH=null, FIN={rows:6, clip:false}, MINI_B=null;
+function prepareGeometry(){
+  W = RacerCore.buildWorld(TRACK);
+  B = W.bounds(2400);    // generous blank apron so the marker never nears a screen edge
+  MINI_B = W.bounds(220);
+  ROAD_PATHS = TRACK.roads.map(r=>{
+    const p=new Path2D();
+    r.p.forEach((q,i)=> i ? p.lineTo(q[0],q[1]) : p.moveTo(q[0],q[1]));
+    return {w:r.w, path:p};
+  });
+  if(TRACK.kerbs.length){
+    KERB_PATH=new Path2D();
+    for(const k of TRACK.kerbs){
+      KERB_PATH.moveTo(k[0][0],k[0][1]);
+      for(let i=1;i<k.length;i++) KERB_PATH.lineTo(k[i][0],k[i][1]);
+      KERB_PATH.closePath();
+    }
+  }
+  // the finish strip spans the road it sits on: 50-unit squares, one per 50 of width
+  const at=W.roadAt(TRACK.finish[0],TRACK.finish[1]);
+  FIN = (at && !at.kerb) ? {rows:Math.max(2,Math.round(at.w/50)), clip:false} : {rows:8, clip:!!KERB_PATH};
+  // needs the line plus at least one checkpoint: with only the line, the first
+  // inch of movement over it would complete a lap
+  IS_LEAGUE = TRACK.mode==='league' && TRACK.gates.length>1;
+  GATES = IS_LEAGUE ? TRACK.gates : [];
+  GATE_INFO = GATES.map(g=>RacerCore.gateInfo(g));
+}
+
+let DPR=1;
+// cam and view always hold one player's values; useView(i) points them, and S,
+// at that player. Every drawing helper reads all three, so the engine runs over
+// each half of a split screen without any of it being rewritten.
+const cam={x:0,y:0,s:1};
+const view={ox:0, oy:0, w:1, h:1};
+// the zoom a run is played at; the celebration is the only thing that leaves it
+// The zoom follows the short side of a player's own pane, so one mouse count
+// still moves Clappy exactly one screen pixel however the screen is divided.
+function paneOf(i){ return rp ? rp.viewport(i) : {x:0, y:0, w:innerWidth, h:innerHeight}; }
+function playScale(i){ const v=paneOf(i); return (Math.min(v.w,v.h)*DPR)/CFG.viewSpan; }
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  cv.width=innerWidth*DPR; cv.height=innerHeight*DPR;
+  cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
+  for(const q of PS) q.cs=playScale(q.i);
+  cam.s=S.cs;
+}
+addEventListener('resize',resize);
+const SX=x=>(x-cam.x)*cam.s+view.ox+view.w/2;
+const SY=y=>(y-cam.y)*cam.s+view.oy+view.h/2;
+function worldTransform(){ ctx.setTransform(cam.s,0,0,cam.s, view.ox+view.w/2-cam.x*cam.s, view.oy+view.h/2-cam.y*cam.s); }
+function useView(i){
+  S=PS[i];
+  cam.x=S.cx; cam.y=S.cy; cam.s=S.cs;
+  const v=paneOf(i);
+  view.ox=Math.round(v.x*DPR); view.oy=Math.round(v.y*DPR);
+  view.w =Math.round(v.w*DPR); view.h =Math.round(v.h*DPR);
+}
+function keepView(){ S.cx=cam.x; S.cy=cam.y; S.cs=cam.s; }
+
+// phases: loading -> menu -> lights -> running -> (dying -> lights) -> celebrate -> finished
+//
+// Every player gets their own copy of all of this: their own Clappy, clock,
+// penalty, deaths, coins, graves, fireworks and camera. One player uses PS[0]
+// and nothing about the single-player game changes.
+let rp = null;                      // the Rexy Players kit (menus, controls, split screen)
+function mkState(i){ return {
+  i:i, phase:'loading', px:0, py:0,
+  gx:0, gy:0,                       // this player's slot on the starting grid
+  mvx:0, mvy:0,                     // how far they moved this frame, for bumping
+  ppx:0, ppy:0,                     // where they were before it, so a fast pass still connects
+  elapsed:0, penalty:0, moved:false,
+  penalising:false, wasPenalising:false, warning:false,
+  hits:[], flash:0, warnGlow:0,
+  deaths:0, touches:0,
+  pulse:0, started:false, lightStage:-1,
+  heading:0, chompDist:0, lastMoveAt:0, lastChompCycle:-1,
+  coinsGot:[], bonus:0,
+  // League only: how much of your hand's movement is reaching the road right
+  // now, and the stop/ramp a solid barrier puts you through
+  grip:1, stopT:0, rampT:0, onSolid:false,
+  lap:1, gatesHit:[],
+  // ghosts: this run's own recording, and where on the raced ghost's line this
+  // player was last matched (so the gap search only ever looks nearby)
+  rec:null, gi:0, gap:null,
+  lightT:99, dieT:0, deathAt:null, graves:[],
+  celT:0, fw:[], fwNext:0, zoom0:null,
+  cx:0, cy:0, cs:1,                 // their own camera
+  result:null                       // filled in when they cross the line
+}; }
+const PS=[mkState(0), mkState(1)];
+let S=PS[0];                        // the player being updated or drawn right now
+resize();                           // reads PS, so it waits until here
+const active = () => PS.slice(0, rp ? rp.count : 1);
+// Also restores the play zoom: the celebration pulls the camera right out, and
+// without this a run started from the result card stays zoomed out until
+// something resizes the window - which on a handheld never happens.
+function centreCam(){ S.cx=S.px; S.cy=S.py; S.cs=playScale(S.i); cam.x=S.cx; cam.y=S.cy; cam.s=S.cs; }
+// Two Clappys can't share one start dot, so in 2 players they line up across
+// the road like a starting grid, pulled in until both have clean tarmac. If the
+// road is too narrow for that they stagger along it instead.
+function gridPositions(n){
+  const sx=TRACK.start[0], sy=TRACK.start[1];
+  if(n<2) return [[sx,sy]];
+  const at=W.roadAt(sx,sy), a=((at&&at.deg)||0)*Math.PI/180;
+  for(const along of [false,true]){
+    const ax=along?Math.cos(a):-Math.sin(a), ay=along?Math.sin(a):Math.cos(a);
+    for(let d=CFG.markerR*1.5; d>=CFG.markerR*1.02; d-=CFG.markerR*0.08){
+      const u=[sx+ax*d, sy+ay*d], v=[sx-ax*d, sy-ay*d];
+      if(W.probe(u[0],u[1]).clean && W.probe(v[0],v[1]).clean) return [u,v];
+    }
+  }
+  return [[sx,sy],[sx,sy]];   // nowhere clean: they start together and shove apart
+}
+function resetPlayer(p, slot){
+  p.gx=slot[0]; p.gy=slot[1];
+  p.px=p.gx; p.py=p.gy;
+  p.elapsed=0; p.penalty=0; p.moved=false;
+  p.penalising=false; p.wasPenalising=false; p.warning=false;
+  p.hits=TRACK.checkpoints.map(()=>false);
+  p.flash=0; p.warnGlow=0; p.deaths=0; p.touches=0;
+  p.lightT=0; p.lightStage=-1; p.dieT=0; p.deathAt=null; p.graves=[];
+  p.heading=0; p.chompDist=0; p.lastMoveAt=0; p.lastChompCycle=-1;
+  p.coinsGot=TRACK.coins.map(()=>false); p.bonus=0;
+  p.grip=1; p.stopT=0; p.rampT=0; p.onSolid=false;
+  p.lap=1; p.gatesHit=GATES.map(()=>false);
+  p.rec={pts:[], n:0}; p.gi=0; p.gap=null;
+  p.celT=0; p.fw=[]; p.fwNext=0; p.zoom0=null; p.result=null;
+  p.mvx=0; p.mvy=0; p.ppx=p.px; p.ppy=p.py;
+  p.phase='lights';     // the kit has already asked who's playing, so straight to the lights
+}
+// the kit calls this when the player presses 1 Player / 2 Players
+function startRun(n){
+  if(!TRACK) return;
+  ac();
+  pendingEntry=[];
+  const grid=gridPositions(n);
+  for(let i=0;i<n;i++){ resetPlayer(PS[i], grid[i]||grid[0]); useView(i); centreCam(); keepView(); }
+  for(let i=n;i<2;i++) PS[i].phase='menu';
+  S=PS[0];
+  armGhost(n);
+  showHud();
+}
+function startDeath(){
+  playDeath();
+  S.phase='dying'; S.dieT=0;
+  S.deathAt={x:S.px,y:S.py};
+  S.flash=1;
+}
+function finishDeath(){
+  S.graves.push(S.deathAt);
+  S.deathAt=null;
+  S.px=S.gx; S.py=S.gy;              // back to their own slot on the grid
+  S.hits=TRACK.checkpoints.map(()=>false);
+  S.deaths++;
+  // a death is a fresh attempt: clock, penalty and contacts all start over
+  S.elapsed=0; S.penalty=0; S.moved=false; S.touches=0;
+  S.penalising=false; S.wasPenalising=false; S.warning=false;
+  S.flash=0; S.warnGlow=0; S.heading=0; S.chompDist=0; S.lastMoveAt=0;
+  // the coins come back, and the bonus with them: a fresh attempt is the whole
+  // run again, and the same line should always be worth the same time
+  S.coinsGot=TRACK.coins.map(()=>false); S.bonus=0;
+  S.grip=1; S.stopT=0; S.rampT=0; S.onSolid=false;
+  S.lap=1; S.gatesHit=GATES.map(()=>false);
+  S.rec={pts:[], n:0}; S.gi=0; S.gap=null;
+  centreCam(); keepView();
+  S.phase='lights'; S.lightT=0; S.lightStage=-1;   // run the lights again before letting go
+}
+
+// ============================================================
+// Cars. League racers pick one of Rob's twelve. The art is a 208px badge: a
+// decorated ring round a plain disc with the car on it, pointing up the screen.
+//
+// The menu shows the whole badge. The track shows only the inner disc - the
+// ring is clipped away, because a ring has a pattern and a pattern that turns
+// with the car reads as the whole world spinning. What is left is the car and
+// a plain backing, which can be rotated as far as you like without anyone
+// noticing anything but the car.
+//
+// Names, quips and stats all live in cars.json, so they are Rob's to change
+// without touching any of this.
+// ============================================================
+const CAR_SRC = 104;      // the flat badge's own radius, in its own pixels
+const CAR_IN  = 86;       // how much of it is the car and its plain disc
+const CAR_K   = CAR_SRC/CAR_IN;     // draw this much bigger, then clip to the token
+let CARS=null;                      // cars.json once it has loaded
+let CAR_IMG={};                     // src -> Image
+let carId=store.get('rexyCar','');
+const carById = id => (CARS && CARS.cars.find(c=>c.id===id)) || null;
+// The car a player is driving, or null for Clappy. Only League races cars.
+function carFor(){ return IS_LEAGUE ? (carById(carId) || (CARS && CARS.cars[0]) || null) : null; }
+function carFile(f){
+  if(!f) return null;
+  let im=CAR_IMG[f];
+  if(!im){ im=CAR_IMG[f]=new Image(); im.src='cars/'+f; }
+  return (im.complete && im.naturalWidth) ? im : null;
+}
+const carImg  = id  => carFile(id ? id+'.png' : null);         // the flat badge
+const carMenu = car => (car && carFile(car.menu)) || carImg(car && car.id);
+const carAnim = car => {
+  const a = car && car.anim;
+  if(!a) return null;
+  const im = carFile(a.file);
+  return im ? { im:im, frames:a.frames||1, fps:a.fps||10, k:a.k||CAR_K } : null;
+};
+// Is there anything to draw for this car yet?
+const carDrawable = car => !!(car && (carAnim(car) || carImg(car.id)));
+
+// A car drawn as a token of diameter d, turned to the way it is travelling.
+// The art faces up the screen and the engine's heading 0 faces right, so it is
+// all a quarter turn out - and unlike Clappy there is no mirroring: a car
+// upside down on the screen is a car driving the other way, which is exactly
+// what it should look like.
+//
+// An animated car brings its own transparency, flames hanging off the back and
+// all, so there is nothing to clip it to; its frame is drawn `k` times the
+// car's own circle so the flames have somewhere to be without shoving the car
+// off its own centre. A flat badge is the other way round: it is a solid
+// square of art, so the decorated ring is clipped away and the car is left.
+function drawCarToken(car, x, y, d, heading){
+  const A = carAnim(car);
+  ctx.save();
+  if(A){
+    ctx.translate(x, y); ctx.rotate(heading + Math.PI/2);
+    const F  = A.im.height || A.im.naturalHeight;
+    const fi = Math.floor(performance.now()/1000 * A.fps) % A.frames;
+    const w  = d * A.k;
+    ctx.drawImage(A.im, fi*F, 0, F, F, -w/2, -w/2, w, w);
+  } else {
+    const im = carImg(car.id);
+    if(im){
+      ctx.beginPath(); ctx.arc(x, y, d*0.5, 0, Math.PI*2); ctx.clip();
+      ctx.translate(x, y); ctx.rotate(heading + Math.PI/2);
+      const w = d*CAR_K;
+      ctx.drawImage(im, -w/2, -w/2, w, w);
+    }
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// Ghosts. A ghost is the line somebody actually drove, recorded as world
+// positions at a fixed rate and replayed against your own clock.
+//
+// Positions, not inputs. A replayed input stream only lands in the same place
+// if the sensitivity, the zoom, the DPR and the frame timing all match the
+// machine that recorded it, and none of those travel - so the same recording
+// would take a different line on every screen it was watched on. A path is the
+// same everywhere, and it is the thing you actually want to see.
+//
+// Sampling runs off the player's own run clock, not the wall clock, so sample n
+// always sits at n/GHOST_HZ seconds of run time. That turns "where was the
+// ghost when its clock read what mine reads now" into a lookup.
+// ============================================================
+const GHOST_HZ=20;                      // samples a second
+const GHOST_V='rexy-ghost-v1';
+const GHOST_MAX=GHOST_HZ*60*20;         // 20 minutes: a run left running can't fill the disk
+const ghostKey=c=>'rexyGhost:'+LEVEL_ID+':'+(c||'mouse');
+
+let GHOST=null;          // the ghost being raced this run, unpacked and ready
+let SOLID=true;          // are the two Clappys solid? 2-player ghost mode turns this off
+let ghostOn=store.get('rexyGhostMode','1')==='1';
+let ghostNote='';        // what the result card has to say about the stored best
+let ghostSavedAs=null;   // which control's shelf this run's ghost went on
+
+// ---------- recording ----------
+// Every running frame. Fills in a sample for each 1/HZ of run clock that has
+// passed, so a stall reads back as a stall rather than as a teleport.
+function recordSample(p){
+  const r=p.rec; if(!r) return;
+  const want=Math.min(GHOST_MAX, Math.floor(p.elapsed*GHOST_HZ)+1);
+  while(r.n<want){ r.pts.push(Math.round(p.px), Math.round(p.py)); r.n++; }
+}
+// The whole run as one small object: the first point, then the step from each
+// point to the next. The steps are small numbers, which is most of the reason
+// a two-minute lap fits in a leaderboard row.
+function packGhost(p, total){
+  const r=p.rec;
+  if(!r || r.n<2) return null;
+  const d=[]; let x=r.pts[0], y=r.pts[1];
+  for(let i=2;i<r.pts.length;i+=2){ d.push(r.pts[i]-x, r.pts[i+1]-y); x=r.pts[i]; y=r.pts[i+1]; }
+  const car=carFor();
+  return { v:GHOST_V, level:LEVEL_ID, hz:GHOST_HZ, time:+total.toFixed(2),
+           laps:IS_LEAGUE?TRACK.laps:1, x0:r.pts[0], y0:r.pts[1], d:d,
+           car:car?car.id:'', name:store.get('rexyLastName',''),
+           control:'', when:Date.now() };
+}
+function unpackGhost(g){
+  if(!g || g.v!==GHOST_V || !Array.isArray(g.d)) return null;
+  const pts=[g.x0,g.y0]; let x=g.x0, y=g.y0;
+  for(let i=0;i<g.d.length;i+=2){ x+=g.d[i]; y+=g.d[i+1]; pts.push(x,y); }
+  if(pts.length<4) return null;
+  return { pts:pts, n:pts.length>>1, hz:g.hz||GHOST_HZ, time:+g.time||0,
+           car:g.car||'', name:g.name||'', control:g.control||'', laps:g.laps||1 };
+}
+
+// ---------- the store: your own best, one shelf per control ----------
+// Per control because the board is per control: a mouse ghost is not a fair
+// thing to hold a pair of wheels to, and the other way round.
+function ghostControl(){ try{ return defaultControl(0); }catch(e){ return 'mouse'; } }
+function bestGhost(c){
+  const raw=store.get(ghostKey(c||ghostControl()), '');
+  if(!raw) return null;
+  try{ return unpackGhost(JSON.parse(raw)); }catch(e){ return null; }
+}
+// "recording a ghost every run, and saving over it unless its faster": the run
+// always offers its recording, and the shelf only takes it if it is quicker.
+function saveBestGhost(p, control, total){
+  const g=packGhost(p, total);
+  if(!g) return null;
+  g.control=control;
+  const had=bestGhost(control);
+  if(had && had.time<=g.time) return { saved:false, best:had.time, was:had.time };
+  store.set(ghostKey(control), JSON.stringify(g));
+  return { saved:true, best:g.time, was:had?had.time:null };
+}
+// The control is the player's own call and they make it on the result card,
+// after the ghost has already gone on a shelf. If they picked a different one,
+// the ghost belongs on that shelf instead.
+function regradeGhost(from, to){
+  const raw=store.get(ghostKey(from),'');
+  if(!raw) return;
+  try{
+    const g=JSON.parse(raw); g.control=to;
+    const had=bestGhost(to);
+    if(!had || had.time>(+g.time||0)) store.set(ghostKey(to), JSON.stringify(g));
+  }catch(e){}
+  try{ localStorage.removeItem(ghostKey(from)); }catch(e){}
+  ghostSavedAs=to;
+}
+
+// ---------- who you are racing ----------
+// League is always a ghost race, and the ghost is whoever you are challenging
+// for their place on the board. CHALLENGE is the one thing the leaderboard side
+// has to fill in; until it does, League races your own best round the course,
+// which is also what a fresh board will hold once Rob's lap is laid down.
+let CHALLENGE=null;
+function raceGhost(){ return (IS_LEAGUE && CHALLENGE) ? CHALLENGE : bestGhost(); }
+// A run is starting: decide what is being raced, and whether the two Clappys
+// can touch each other.
+function armGhost(n){
+  GHOST = (IS_LEAGUE || (ghostOn && n===1)) ? raceGhost() : null;
+  SOLID = !(ghostOn && n>1);
+  ghostNote=''; ghostSavedAs=null;
+  for(const p of PS){ p.gi=0; p.gap=null; }
+}
+
+// ---------- playback ----------
+// Where the ghost was t seconds into its own run.
+function ghostAt(t){
+  const G=GHOST; if(!G) return null;
+  const f=Math.max(0, t*G.hz);
+  const i=Math.min(G.n-2, Math.floor(f)), k=f>=G.n-1 ? 1 : f-i;
+  // Heading over a few samples rather than one, so a ghost that is barely
+  // moving keeps facing the way it was going instead of spinning on the noise.
+  const j=Math.min(G.n-1, i+1), h=Math.max(0, j-3);
+  const hx=G.pts[j*2]-G.pts[h*2], hy=G.pts[j*2+1]-G.pts[h*2+1];
+  return { x:G.pts[i*2]+(G.pts[i*2+2]-G.pts[i*2])*k,
+           y:G.pts[i*2+1]+(G.pts[i*2+3]-G.pts[i*2+1])*k,
+           heading:(hx||hy)?Math.atan2(hy,hx):0,
+           moving:(hx*hx+hy*hy)>9, done:f>=G.n-1, i:Math.min(G.n-1,Math.floor(f)) };
+}
+// How far ahead of the ghost you are, in seconds: find where on its line you
+// are standing, and compare the clock it had there against the clock you have
+// now. Searched in a window around the last answer, so a course that crosses
+// itself - or a second lap of the same one - can't throw the match back to the
+// start of the run.
+const GAP_LOST=600;                     // further off its line than this and the window is no use
+function updateGap(p){
+  const G=GHOST;
+  if(!G){ p.gap=null; return; }
+  const scan=(lo,hi)=>{
+    let best=lo, bd=Infinity;
+    for(let i=lo;i<=hi;i++){
+      const dx=G.pts[i*2]-p.px, dy=G.pts[i*2+1]-p.py, d=dx*dx+dy*dy;
+      if(d<bd){ bd=d; best=i; }
+    }
+    return [best, bd];
+  };
+  let [best, bd]=scan(Math.max(0,p.gi-30), Math.min(G.n-1, p.gi+90));
+  // If the nearest point in the window is nowhere near, the window has lost the
+  // ghost - someone has been put back on the grid, or is racing a line that
+  // goes somewhere else entirely. Then the whole recording is worth a look.
+  if(bd > GAP_LOST*GAP_LOST) [best, bd]=scan(0, G.n-1);
+  p.gi=best;
+  p.gap=best/G.hz - p.elapsed;          // + you are ahead of it, - you are behind
+}
+
+// The ghost rides under the live Clappys: it is not solid, and it must never
+// hide the one you are steering.
+function drawGhost(){
+  const G=GHOST, p=S;
+  if(!G || p.phase==='menu' || p.phase==='loading') return;
+  const g=ghostAt(p.elapsed);
+  if(!g) return;
+  const x=SX(g.x), y=SY(g.y), d=CFG.markerR*2*cam.s;
+  const fade=g.done ? 0.4 : 1;
+  ctx.save();
+  // the line it drove, the last second of it, fading out behind
+  const back=Math.max(0, g.i-G.hz);
+  if(g.i>back){
+    ctx.beginPath();
+    ctx.moveTo(SX(G.pts[back*2]), SY(G.pts[back*2+1]));
+    for(let k=back+1;k<=g.i;k++) ctx.lineTo(SX(G.pts[k*2]), SY(G.pts[k*2+1]));
+    ctx.lineTo(x,y);
+    ctx.strokeStyle='rgba(126,196,255,'+(0.22*fade).toFixed(3)+')';
+    ctx.lineWidth=Math.max(2, d*0.34); ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.stroke();
+  }
+  ctx.globalAlpha=0.6*fade;
+  ctx.beginPath(); ctx.arc(x,y,d*0.70,0,Math.PI*2);
+  ctx.fillStyle='rgba(126,196,255,.18)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x,y,d*0.58,0,Math.PI*2);
+  ctx.strokeStyle='rgba(160,214,255,.9)'; ctx.lineWidth=Math.max(1.5,d*0.05);
+  ctx.setLineDash([d*0.20, d*0.15]); ctx.stroke(); ctx.setLineDash([]);
+  const gcar = G.car && carById(G.car);
+  if(carDrawable(gcar)){
+    ctx.globalAlpha=0.70*fade;
+    drawCarToken(gcar, x, y, d, g.heading);
+    ctx.beginPath(); ctx.arc(x,y,d*0.5,0,Math.PI*2);
+    ctx.strokeStyle='rgba(160,214,255,.95)'; ctx.lineWidth=Math.max(1.5,d*0.05);
+    ctx.setLineDash([d*0.20, d*0.15]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    return;
+  }
+  const im=IMG.chomp2||IMG.chomp;
+  if(im && (im.tagName==='CANVAS' || (im.complete && im.naturalWidth))){
+    const F=im.height||im.naturalHeight;
+    const n=Math.max(1, Math.round((im.width||im.naturalWidth)/F));
+    const SEQ=[0,1,2,3,2,1];
+    const fi=Math.min(n-1, g.moving ? SEQ[Math.floor(p.elapsed*11)%SEQ.length] : 0);
+    // same mirror-don't-rotate rule as the live Clappy, so the eye stays on top
+    let a=g.heading;
+    while(a >  Math.PI) a -= Math.PI*2;
+    while(a < -Math.PI) a += Math.PI*2;
+    const flip=Math.abs(a) > Math.PI/2;
+    if(flip) a = a>0 ? a-Math.PI : a+Math.PI;
+    ctx.save();
+    ctx.translate(x,y); ctx.rotate(a); if(flip) ctx.scale(-1,1);
+    ctx.globalAlpha=0.55*fade;
+    ctx.drawImage(im, fi*F, 0, F, F, -d/2, -d/2, d, d);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// Movement. The Rexy Players kit owns the mouse, the pointer lock, the pads,
+// the keys and the touch stick; all this code does is turn what it reports into
+// Clappy's movement, exactly as the old mouse handler did.
+// ============================================================
+
+// One RAW mouse event, vetted before the kit adds it into this frame's total.
+// Pointer lock can emit a huge delta when the underlying cursor warps at a
+// screen edge or the lock re-engages; integrated raw, that teleports Clappy
+// into the grass. A pointer warp arrives as one impossible delta, while a hard
+// spin of the wheels arrives as a big but real one - so ignore only the
+// impossible, and scale the merely huge back rather than dropping it.
+function moveFilter(dx, dy, i){
+  const mag = Math.hypot(dx,dy) * (DPR/(PS[i].cs||1));    // world units, as the limits are
+  if(mag > CFG.warpStep) return null;
+  if(mag > CFG.maxStep) { const k=CFG.maxStep/mag; return [dx*k, dy*k]; }
+  return [dx, dy];
+}
+
+// This frame's movement, in screen pixels, with flip / swap / sensitivity
+// already applied by the kit. One mouse count is one screen pixel on any
+// screen, in a split pane as much as a full one, which is the whole mechanic:
+// the gain below only turns those pixels into world units at this player's zoom.
+function applyMove(p, sx, sy){
+  p.mvx=0; p.mvy=0;
+  p.ppx=p.px; p.ppy=p.py;           // where this frame started, for the bump test
+  if(p.phase!=='running') return;
+  // In League grip is how much of the hand is reaching the road: full on tarmac,
+  // a quarter on the grass, nothing at all for the half-second a barrier holds
+  // you. It scales the movement, so the hand keeps working and only the car's
+  // answer to it changes - which is what makes a mistake cost time, not the run.
+  const gain = DPR/(p.cs||1) * (IS_LEAGUE ? p.grip : 1);
+  let mx=sx*gain, my=sy*gain;
+  if(!mx && !my) return;
+  let mag=Math.hypot(mx,my);
+  if(mag > CFG.warpStep) return;
+  if(mag > CFG.maxStep){ const k=CFG.maxStep/mag; mx*=k; my*=k; mag=CFG.maxStep; }
+  // Face the way we are travelling, and chomp by distance covered (Pac-Man
+  // style) rather than on a clock, so the mouth stills when the hand stills.
+  p.chompDist += mag;
+  p.lastMoveAt = performance.now();
+  if(mag > 0.8){
+    let d2 = Math.atan2(my,mx) - p.heading;
+    while(d2 >  Math.PI) d2 -= Math.PI*2;
+    while(d2 < -Math.PI) d2 += Math.PI*2;
+    p.heading += d2 * 0.35;
+  }
+  if(!p.moved && mag>CFG.moveEps) p.moved=true;
+  const nx=Math.max(B.x0,Math.min(B.x1,p.px+mx)), ny=Math.max(B.y0,Math.min(B.y1,p.py+my));
+  p.mvx=nx-p.px; p.mvy=ny-p.py;
+  p.px=nx; p.py=ny;
+}
+
+// Both Clappys are solid. Where they overlap they push apart along the line
+// between them, and whoever drove hardest into the other gives way least - so
+// barging someone shoves them off the racing line instead of stopping you dead.
+// Nothing else is special-cased: the shoved player still has to deal with
+// wherever they have ended up, cones and grass included.
+// When in this frame did the two of them touch, if they did? Returns how far
+// through the frame (0 to 1), or -1 for never. On the wheels Clappy can cover
+// more than his own width in a frame, so comparing only the end positions would
+// let two players swap sides without ever noticing each other.
+// When in this frame did the two of them touch? Returns how far through it (0
+// to 1), or -1 for never. Only called when they began the frame clear of each
+// other. On the wheels Clappy can cover more than his own width in one frame,
+// so comparing end positions alone would let two players swap sides without
+// ever noticing each other.
+function contactTime(a, b, R){
+  const rx0=b.ppx-a.ppx, ry0=b.ppy-a.ppy;
+  const vx=(b.px-b.ppx)-(a.px-a.ppx), vy=(b.py-b.ppy)-(a.py-a.ppy);
+  const vv=vx*vx+vy*vy;
+  if(vv<1e-9) return -1;
+  const bq=rx0*vx+ry0*vy, cq=rx0*rx0+ry0*ry0-R*R, disc=bq*bq-vv*cq;
+  if(disc<0) return -1;
+  const t=(-bq-Math.sqrt(disc))/vv;             // the first time |r0 + t·v| = R
+  return (t>=0 && t<=1) ? t : -1;
+}
+
+// Both Clappys are solid, and they can barge each other off the racing line.
+//
+// The frame is replayed in two parts: up to the moment they touch, both move
+// freely; after it, each keeps their own sideways slide along the contact, but
+// they have to share one speed straight through it. Catch someone up and you
+// carry them along at your speed; back into someone and you drive them off;
+// meet head-on and you split the difference, so the harder push wins ground.
+// Nothing is special-cased after that - the barged player still has to deal
+// with wherever they end up, cones and grass included.
+function bumpPlayers(){
+  if(rp.count<2 || !SOLID) return;     // ghost mode: they pass straight through
+  const a=PS[0], b=PS[1];
+  if(a.phase!=='running' || b.phase!=='running') return;
+  const R=CFG.markerR*2*CFG.bumpR;
+
+  // where each would have finished the frame on their own
+  const ax=a.px, ay=a.py, bx=b.px, by=b.py;
+  let t=0;
+  if(Math.hypot(b.ppx-a.ppx, b.ppy-a.ppy) >= R){
+    t=contactTime(a,b,R);
+    if(t<0) return;                             // they never met
+  }
+  a.px=a.ppx+(ax-a.ppx)*t; a.py=a.ppy+(ay-a.ppy)*t;
+  b.px=b.ppx+(bx-b.ppx)*t; b.py=b.ppy+(by-b.ppy)*t;
+
+  let nx=b.px-a.px, ny=b.py-a.py, d=Math.hypot(nx,ny);
+  if(d<1e-4){ nx=1; ny=0; d=1; } else { nx/=d; ny/=d; }
+  if(d<R){                                      // already overlapping: ease apart first
+    const over=(R-d)/2;
+    a.px-=nx*over; a.py-=ny*over;
+    b.px+=nx*over; b.py+=ny*over;
+  }
+
+  // the rest of the frame
+  const k=1-t;
+  const arx=(ax-a.ppx)*k, ary=(ay-a.ppy)*k, brx=(bx-b.ppx)*k, bry=(by-b.ppy)*k;
+  const an=arx*nx+ary*ny, bn=brx*nx+bry*ny;     // each one's travel straight through the contact
+  const put=(p,mx,my)=>{
+    p.px=Math.max(B.x0,Math.min(B.x1,p.px+mx));
+    p.py=Math.max(B.y0,Math.min(B.y1,p.py+my));
+  };
+  if(an-bn<=0){ put(a,arx,ary); put(b,brx,bry); return; }   // coming apart anyway
+  const u = (an>0 && bn<0) ? (an+bn)/2                      // head-on: split the difference
+          : (Math.abs(an)>Math.abs(bn) ? an : bn);          // otherwise the faster one carries both
+  put(a, arx-an*nx+u*nx, ary-an*ny+u*ny);
+  put(b, brx-bn*nx+u*nx, bry-bn*ny+u*ny);
+  const force=Math.abs(an-bn);
+  if(force > CFG.markerR*0.15) sfxBump(Math.min(1, force/(CFG.markerR*2)));
+}
+
+// ---------- local leaderboard ----------
+let BOARD_KEY='rexyBoard_'+LEVEL_ID;
+let BOARD=[];
+function loadBoard(){
+  try{ const v=JSON.parse(store.get(BOARD_KEY,'[]')); return Array.isArray(v)?v:[]; }catch(e){ return []; }
+}
+function saveBoard(){ store.set(BOARD_KEY,JSON.stringify(BOARD.slice(0,200))); }
+function medalFor(t){
+  if(t<=TRACK.gold) return ['gold','#ffc233','gold'];
+  if(t<=TRACK.silver) return ['silver','#cfd6e0','silver'];
+  if(t<=TRACK.bronze) return ['bronze','#d08b52','bronze'];
+  return ['no medal','#8b97a8',null];
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+// level text is escaped, then <b> and </b> are allowed back for emphasis
+function richText(s){ return esc(s).replace(/&lt;(\/?)b&gt;/g,'<$1b>'); }
+function tableHTML(rows,offset){
+  offset=offset||0;
+  let h='<table class="bd"><tr><th></th><th>Name</th><th style="text-align:right">Time</th></tr>';
+  rows.forEach((e,i)=>{
+    const m=medalFor(e.total);
+    const nm = e.pending
+      ? (e.name ? esc(e.name) : '<span class="blank">&nbsp;</span>')
+      : esc(e.name);
+    h+='<tr class="'+(e.pending?'pending':(e.me?'me':''))+'">'+
+       '<td class="pos">'+(offset+i+1)+'</td><td>'+nm+
+       ' <span class="mdl" style="color:'+m[1]+'">'+m[0]+
+       '</span></td><td class="tm">'+e.total.toFixed(2)+'s</td></tr>';
+  });
+  return h+'</table>';
+}
+// The board lives inside the kit's card now, so these just hand back HTML.
+// Each finishing player gets a row that sits in place, blank until they type a
+// name, so they can see where the run has landed before they save it.
+let pendingEntry=[];
+function boardRows(){
+  const rows=BOARD.concat(pendingEntry);
+  rows.sort((a,b)=>a.total-b.total);
+  return rows.slice(0,CFG.boardMax);
+}
+function boardHTML(){
+  const rows=boardRows();
+  return rows.length ? '<div class="boardWrap">'+tableHTML(rows,0)+'</div>' : '';
+}
+function refreshBoard(){
+  const el=document.querySelector('#card .boardHost');
+  if(el) el.innerHTML=boardHTML();
+}
+// Crossing the line hands the screen over to the celebration: the camera pulls
+// back to show the whole level and the fireworks go up. The clock is already
+// stopped - nothing in here can change the time.
+function crossLine(){
+  S.phase='celebrate';
+  S.celT=0; S.fw=[]; S.fwNext=0;
+  S.zoom0={x:cam.x, y:cam.y, s:cam.s};
+  S.result=resultFor(S);
+  play(S.result.medal[2]==='gold' ? 'gold' : S.result.medal[2] ? 'medal' : 'nomedal', 0.8);
+  launchFirework();
+}
+// everything the result card shows about one run
+function resultFor(p){
+  const total=Math.max(0, p.elapsed+p.penalty-p.bonus);
+  return { i:p.i, total:total, elapsed:p.elapsed, penalty:p.penalty, bonus:p.bonus,
+           touches:p.touches, deaths:p.deaths, coins:p.coinsGot.filter(Boolean).length,
+           medal:medalFor(total), stamp:Date.now()+p.i, name:'', note:'', err:false,
+           posted:false, pend:null };
+}
+// where the camera has to sit to hold the whole level on screen
+function wholeLevelView(){
+  const b=MINI_B;
+  const bw=Math.max(1,b.x1-b.x0), bh=Math.max(1,b.y1-b.y0);
+  return {x:(b.x0+b.x1)/2, y:(b.y0+b.y1)/2, s:Math.min(view.w/bw, view.h/bh)*0.94};
+}
+
+// ---------- fireworks ----------
+const FW_COL=['#f6be1a','#ce2a7c','#4f8fcb','#f2f4f8','#46d39a','#ff7a4a'];
+function launchFirework(){
+  // a burst in the upper part of the screen, in one colour like the real thing
+  const x=view.ox+view.w*(0.12+Math.random()*0.76), y=view.oy+view.h*(0.10+Math.random()*0.48);
+  const col=FW_COL[Math.floor(Math.random()*FW_COL.length)];
+  const n=46+Math.floor(Math.random()*30), spd=(190+Math.random()*190)*DPR;
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, v=spd*(0.45+Math.random()*0.55);
+    S.fw.push({x:x, y:y, px:x, py:y, vx:Math.cos(a)*v, vy:Math.sin(a)*v,
+               life:0, max:0.7+Math.random()*0.5, col:col, r:(1.5+Math.random()*1.9)*DPR});
+  }
+  S.fw.push({x:x, y:y, flash:1, col:col, r:64*DPR, life:0, max:0.24});
+  sfxFirework();
+}
+function updateFireworks(dt){
+  const g=300*DPR, drag=Math.pow(0.4,dt);
+  for(const p of S.fw){
+    p.life+=dt;
+    if(p.flash) continue;
+    p.vy+=g*dt; p.vx*=drag; p.vy*=drag;
+    p.px=p.x; p.py=p.y;
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+  }
+  if(S.fw.length) S.fw=S.fw.filter(p=>p.life<p.max);
+}
+function drawFireworks(){
+  if(!S.fw.length) return;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalCompositeOperation='lighter';
+  ctx.lineCap='round';
+  // Hundreds of separate strokes is a lot of draw calls; the eye cannot tell a
+  // spark's exact fade from its neighbour's, so group them by colour, fade band
+  // and width and stroke each group as one path.
+  const BANDS=4, groups=new Map();
+  for(const p of S.fw){
+    const k=Math.max(0,1-p.life/p.max);
+    if(p.flash){
+      const r=p.r*(1.7-k);
+      const gr=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+      gr.addColorStop(0,'rgba(255,255,255,'+(0.55*k).toFixed(3)+')');
+      gr.addColorStop(0.45,'rgba(255,255,255,'+(0.18*k).toFixed(3)+')');
+      gr.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle=gr;
+      ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill();
+      continue;
+    }
+    const band=Math.min(BANDS-1,Math.floor(k*BANDS)), w=Math.max(1,Math.round(p.r));
+    const key=p.col+'|'+band+'|'+w;
+    let g=groups.get(key);
+    if(!g){ g={col:p.col, a:((band+0.75)/BANDS), w:w, path:new Path2D()}; groups.set(key,g); }
+    g.path.moveTo(p.px,p.py); g.path.lineTo(p.x,p.y);
+  }
+  for(const g of groups.values()){
+    ctx.globalAlpha=g.a*g.a;
+    ctx.strokeStyle=g.col; ctx.lineWidth=g.w;
+    ctx.stroke(g.path);
+  }
+  ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+}
+// A shell: the crack (noise through a collapsing lowpass), a thump underneath,
+// and a tail of tiny crackles. Synthesised, so there is no sample to ship.
+function sfxFirework(){
+  if(!soundOn) return;
+  const c=ac(); if(!c) return;
+  const t=c.currentTime;
+  const n=Math.floor(c.sampleRate*0.5);
+  const buf=c.createBuffer(1,n,c.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<n;i++){ const k=1-i/n; d[i]=(Math.random()*2-1)*Math.pow(k,3); }
+  const src=c.createBufferSource(); src.buffer=buf;
+  const lp=c.createBiquadFilter(); lp.type='lowpass';
+  lp.frequency.setValueAtTime(2800,t); lp.frequency.exponentialRampToValueAtTime(320,t+0.35);
+  const g=c.createGain(); g.gain.setValueAtTime(0.42,t); g.gain.exponentialRampToValueAtTime(0.0008,t+0.5);
+  src.connect(lp); lp.connect(g); g.connect(c.destination); src.start(t);
+  const o=c.createOscillator(), og=c.createGain();
+  o.type='sine';
+  o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(46,t+0.26);
+  og.gain.setValueAtTime(0.3,t); og.gain.exponentialRampToValueAtTime(0.0008,t+0.3);
+  o.connect(og); og.connect(c.destination); o.start(t); o.stop(t+0.32);
+  for(let i=0;i<14;i++) clack(t+0.12+Math.random()*0.5, 3000+Math.random()*3200, 0.02, 0.045);
+}
+
+// ============================================================
+// Menus and results. Both are drawn in the Rexy Players card, so Rexy Racer
+// looks and behaves like every other game in the arcade.
+// ============================================================
+let CONTROLS=null;         // the leaderboard's control list, once the arcade bridge has it
+
+// --- the title card ---
+// The level's own name, credit and badges go on a dark strip of their own: the
+// ACO badge is nearly white, and it disappears on the card's light background.
+function levelHead(){
+  if(!TRACK) return '';
+  const alt={rexy:'Rexy Gaming', aco:'Association of Camera Operators', tinytape:'Tiny Tape'};
+  const imgs=TRACK.badges.filter(k=>ART[k]).map(k=>'<img src="'+ART[k]+'" alt="'+alt[k]+'">').join('');
+  return '<div class="lvhead"><div class="lvname">'+esc(TRACK.title)+'</div>'
+    + (TRACK.byline?'<div class="lvby">'+esc(TRACK.byline)+'</div>':'')
+    + (imgs?'<div class="badges">'+imgs+'</div>':'')
+    + '</div>';
+}
+function menuExtra(){
+  if(!TRACK) return '<div class="note" id="loadNote">loading\u2026</div>';
+  let h=levelHead();
+  h+='<div class="medals">'
+    +'<div class="mg"><span>Gold</span><b>'+TRACK.gold.toFixed(0)+'s</b></div>'
+    +'<div class="ms"><span>Silver</span><b>'+TRACK.silver.toFixed(0)+'s</b></div>'
+    +'<div class="mb"><span>Bronze</span><b>'+TRACK.bronze.toFixed(0)+'s</b></div></div>';
+  if(TRACK.blurb) h+='<div class="sub blurb">'+esc(TRACK.blurb)+'</div>';
+  h+=carPicker();
+  h+=ghostRow();
+  h+=exitRow();
+  h+='<div class="postrow"><button class="seg sm'+(soundOn?' on':'')+'" data-m="snd">'
+    +(soundOn?'\ud83d\udd0a Sound on':'\ud83d\udd07 Sound off')+'</button></div>';
+  if(IN_ARCADE) h+='<div class="note arcnote"></div>';
+  h+='<div class="boardHost">'+boardHTML()+'</div>';
+  return h;
+}
+// The arcade shell hands over the real list; a level opened on its own never
+// gets one, and 'rexy_wheels' is not a thing to show a player.
+const CTL_NAME={rexy_wheels:'Rexy Wheels', hammerhead_wheels:'Hammerhead', mouse:'Mouse',
+                touchpad:'Touchpad', gamepad:'Gamepad', touchscreen:'Touchscreen', keyboard:'Keyboard'};
+const ctlName = c => { const f=CONTROLS && CONTROLS.find(x=>x[0]===c); return (f&&f[1]) || CTL_NAME[c] || c; };
+// One button, because Rob asked for one on each mode - but it does a different
+// job in each, so the line under it says which. In League the ghost is never
+// optional, and the button is left governing only whether two players are solid.
+// Rob's twelve, as a row of badges. The whole badge shows here - the ring is
+// the menu's, and the track gets the car out of the middle of it.
+function carPicker(){
+  if(!IS_LEAGUE || !CARS || !CARS.cars.length) return '';
+  const cur=carFor(); if(!cur) return '';
+  const grid=CARS.cars.map(c=>
+    '<button class="car'+(c.id===cur.id?' on':'')+(c.menu?' iso':'')+'" data-m="car:'+c.id+'" title="'+esc(c.name)+'">'
+    +'<img src="cars/'+(c.menu||c.id+'.png')+'" alt="'+esc(c.name)+'"></button>').join('');
+  const bars=(CARS.bars||[]).map((b,i)=>{
+    const v=Math.max(0,Math.min(100, (cur.stats&&cur.stats[i])||0));
+    return '<span>'+esc(b)+'</span><span class="bar"><i style="width:'+v+'%"></i></span><b>'+v+'</b>';
+  }).join('');
+  return '<div class="carpick">'
+    + '<div class="cargrid">'+grid+'</div>'
+    + '<div class="carname">'+esc(cur.name)+'</div>'
+    + (cur.quip?'<div class="carquip">\u201c'+esc(cur.quip)+'\u201d</div>':'')
+    + (bars?'<div class="carstats">'+bars+'</div>':'')
+    + (CARS.statNote?'<div class="note">'+esc(CARS.statNote)+'</div>':'')
+    + '</div>';
+}
+function exitRow(){
+  return IN_ARCADE ? '<div class="postrow"><button class="seg sm" data-m="exit">\u2190 Exit to arcade</button></div>' : '';
+}
+function exitToArcade(){
+  // the arcade routes on its own hash, so clearing it puts the grid back
+  try{ window.parent.location.hash=''; return true; }catch(e){ return false; }
+}
+function ghostRow(){
+  const c=ghostControl(), g=raceGhost();
+  const who = g ? (g.name ? esc(g.name) : 'your best') + ' \u2014 ' + g.time.toFixed(2) + 's' : null;
+  let h='<div class="postrow"><button class="seg sm'+(ghostOn?' on':'')+'" data-m="ghost">'
+       +'\ud83d\udc7b Ghost mode '+(ghostOn?'on':'off')+'</button></div>';
+  if(IS_LEAGUE){
+    h+='<div class="note">League is always a ghost race. '
+      +(who ? 'You are challenging <b>'+who+'</b> \u2014 beat them and you take their place.'
+            : 'Nothing recorded on this course yet, so this run lays the ghost down.')
+      +' The button only decides whether two players are solid.</div>';
+  } else {
+    h+='<div class="note"><b>1 player:</b> '
+      +(ghostOn ? (who ? 'racing '+who+', on the '+esc(ctlName(c))+'.'
+                       : 'nothing recorded on the '+esc(ctlName(c))+' yet \u2014 finish a run and it becomes the ghost to beat.')
+                : 'no ghost \u2014 just you and the clock.')
+      +' <b>2 players:</b> '
+      +(ghostOn ? 'the Clappys pass through each other.' : 'the Clappys are solid \u2014 barge your way past.')
+      +'</div>';
+  }
+  return h;
+}
+function howTo(){
+  // League is a different set of rules on the same engine, so it gets its own
+  // three lines: nothing can kill you, and every mistake costs you grip instead.
+  const lines = IS_LEAGUE ? [
+    ['\ud83c\udfc1','You are <b>Clappy</b>, and he follows your hand exactly \u2014 you <b>are</b> the cursor.'],
+    ['\ud83d\udd01','A continuous course: <b>'+(TRACK?TRACK.laps:3)+' laps</b>, and every <b>gate</b> has to be crossed each lap. They are lines across the track \u2014 go wide and you <b>miss one</b>.'],
+    ['\ud83c\udf3f','Nothing is fatal here. On the <b>grass</b> you keep going at a quarter speed; a <b>cone</b> drops you to 40%; a <b>barrel or barrier</b> stops you dead for half a second. No penalties \u2014 mistakes just cost you time.'],
+  ] : [
+    ['\ud83c\udfc1','You are <b>Clappy</b>, and he follows your hand exactly \u2014 you <b>are</b> the cursor.'],
+    ['\ud83d\udea7','Clip the border or a cone and the <b>penalty clock runs</b>; the marker glows red first as a warning.'],
+    ['\ud83d\udc80','Go right through something, or stray well off the track, and you are <b>out</b> \u2014 the run starts over, coins and all.'],
+  ];
+  if(TRACK && TRACK.coins.length)
+    lines.push(['\ud83e\ude99','Eat the <b>gold coins</b> for a time bonus \u2014 if you dare reach for them.']);
+  if(TRACK) for(const t of TRACK.tips) lines.push(['\u203a', richText(t)]);
+  lines.push(['\u2328\ufe0f','<b>Esc</b> pauses. <b>F</b> is full screen.']);
+  lines.push(['\ud83d\udc65','In <b>2 players</b> you both race the same course at once, side by side. The Clappys are solid \u2014 <b>barge your way past</b>, unless <b>Ghost mode</b> is on.']);
+  lines.push(['\ud83d\udc7b','<b>Ghost mode</b> replays a recorded run beside you. '
+    +(IS_LEAGUE ? 'In League it is always on, and the ghost is the player whose place you are after.'
+                : 'On your own that is your own best lap \u2014 the <b>Gap</b> on the HUD says how far ahead of it you are.')]);
+  return lines;
+}
+
+// --- the result card ---
+function resultCol(r,n){
+  const m=r.medal;
+  return '<div class="col">'
+    + (n>1?'<div class="who w'+r.i+'">P'+(r.i+1)+'</div>':'')
+    + (m[2]&&ART[m[2]] ? '<img class="medalImg" src="'+ART[m[2]]+'" alt="">' : '')
+    + '<div class="mname" style="color:'+m[1]+'">'+m[0]+'</div>'
+    + '<div class="total">'+r.total.toFixed(2)+'s</div>'
+    + '<div class="brk">'
+    + (IS_LEAGUE
+        ? TRACK.laps+' lap'+(TRACK.laps===1?'':'s')+' \u2212 bonus '+r.bonus.toFixed(2)+'s<br>'
+          + r.touches+' barrier hit'+(r.touches===1?'':'s')
+          + (TRACK.coins.length ? ' \u00b7 '+r.coins+'/'+TRACK.coins.length+' coins' : '')
+        : 'run '+r.elapsed.toFixed(2)+'s + penalty '+r.penalty.toFixed(2)
+          + 's \u2212 bonus '+r.bonus.toFixed(2)+'s<br>'
+          + r.touches+' contact'+(r.touches===1?'':'s')+' \u00b7 '+r.coins+'/'+TRACK.coins.length
+          + ' coins \u00b7 '+r.deaths+' death'+(r.deaths===1?'':'s'))
+    + '</div></div>';
+}
+// which leaderboard control a player's device is, before they change it
+const CONTROL_FOR={gamepad:'gamepad', touch:'touchscreen', keyboard:'keyboard'};
+function defaultControl(i){
+  const d=rp.device(i);
+  // a browser can't tell Rexy Wheels from any other mouse, so that one is the
+  // player's own call and we remember what they picked last
+  if(d==='mouse') return store.get('rexyControl','rexy_wheels');
+  const c=CONTROL_FOR[d]||'mouse';
+  // The leaderboard has its own list of controls, and 'keyboard' isn't on it
+  // yet (leaderboard/migration-keyboard.sql adds it). Until it is, never offer
+  // a value the picker can't show, or the run gets filed as something it wasn't.
+  return (CONTROLS && !CONTROLS.some(x=>x[0]===c)) ? 'mouse' : c;
+}
+function controlOptions(i){
+  const sel=defaultControl(i);
+  return CONTROLS.map(c=>'<option value="'+c[0]+'"'+(c[0]===sel?' selected':'')+'>'+esc(c[1])+'</option>').join('');
+}
+const canPost = () => IN_ARCADE && window.RexyArcade && !!window.RexyArcade.submit;
+function postBlock(){
+  const arc=canPost();
+  return active().map(q=>{
+    const r=q.result; if(!r) return '';
+    const who = rp.twoP ? '<span class="who w'+q.i+'">P'+(q.i+1)+'</span> ' : '';
+    const note = r.note ? '<div class="note'+(r.err?' err':'')+'">'+r.note+'</div>' : '';
+    if(r.posted) return '<div class="postrow">'+who+'<b>'+esc(r.name||'Anon')+'</b></div>'+note;
+    return '<div class="postrow">'+who
+      + '<input type="text" id="nm'+q.i+'" maxlength="24" placeholder="Name" autocomplete="off" spellcheck="false" value="'+esc(r.name||'')+'">'
+      + (arc && CONTROLS ? '<select class="ctl" id="ctl'+q.i+'">'+controlOptions(q.i)+'</select>' : '')
+      + '<button class="seg" data-m="post'+q.i+'">'+(arc?'Post':'Save')+'</button></div>'
+      + note;
+  }).join('');
+}
+function resultCard(){
+  const n=rp.count, rs=active().map(q=>q.result);
+  let h='';
+  if(n>1 && rs[0] && rs[1]){
+    const w = rs[0].total<=rs[1].total ? 0 : 1;
+    const by = Math.abs(rs[0].total-rs[1].total);
+    h+='<h2>Finished!</h2><div class="res">'+rs.map(r=>resultCol(r,n)).join('')+'</div>'
+      +'<div class="won">Player '+(w+1)+' wins by '+by.toFixed(2)+'s</div>';
+  } else {
+    h+='<div class="res">'+resultCol(rs[0],1)+'</div>';
+  }
+  if(ghostNote) h+='<div class="note">\ud83d\udc7b '+ghostNote+'</div>';
+  h+=postBlock();
+  if(IN_ARCADE){
+    h+='<div class="note">Someone else at the controls? Put their name in \u2014 the run still posts from your account.</div>';
+    h+='<div class="note arcnote"></div>';
+  }
+  h+='<div class="boardHost">'+boardHTML()+'</div>';
+  // Leaving is a decision, not an accident: nobody should walk away from a run
+  // without being told it is about to go nowhere.
+  if(active().some(q=>q.result && !q.result.posted))
+    h+='<div class="unposted">This time is <b>not on the board yet</b>. '
+      +(rp.count>1?'Each of you can put a name in above and post before you leave.'
+                  :'Put your name in above and post it, or it goes nowhere.')+'</div>';
+  h+='<div class="rxp-modes modes"><button data-m="again">'+(n>1?'Race again':'Run again')
+    +'</button><button class="ghost" data-m="menu">Menu</button>'
+    +(IN_ARCADE?'<button class="ghost" data-m="exit">\u2190 Exit to arcade</button>':'')+'</div>';
+  if(!storageOK) h+='<div class="note">Scores are kept for this session only \u2014 this browser is blocking local storage.</div>';
+  return h;
+}
+function allFinished(){ return active().every(q=>q.phase==='finished'); }
+// "recording a ghost every run, and saving over it unless its faster": a solo
+// run always offers its recording, and the shelf only keeps it if it is faster
+// than what is already there. A 2-player race doesn't offer one - two people
+// are sharing the machine and there is no telling whose best it would be.
+function saveRunGhost(){
+  ghostNote=''; ghostSavedAs=null;
+  if(rp.count!==1) return;
+  const p=PS[0];
+  if(!p.result) return;
+  const c=ghostControl();
+  const r=saveBestGhost(p, c, p.result.total);
+  if(!r) return;
+  if(r.saved) ghostSavedAs=c;
+  ghostNote = !r.saved
+    ? 'Your ghost on the '+esc(ctlName(c))+' still stands at '+r.best.toFixed(2)+'s.'
+    : r.was!=null
+      ? 'New best \u2014 your ghost on the '+esc(ctlName(c))+' is now '+r.best.toFixed(2)+'s, down from '+r.was.toFixed(2)+'s.'
+      : 'Ghost saved \u2014 '+r.best.toFixed(2)+'s on the '+esc(ctlName(c))+'. Race it with <b>Ghost mode</b> on.';
+}
+function showResult(){
+  rp.end();
+  saveRunGhost();
+  pendingEntry=active().filter(q=>q.result).map(q=>{
+    q.result.pend={name:'', total:q.result.total, pending:true};
+    return q.result.pend;
+  });
+  drawResultCard();
+}
+function drawResultCard(){
+  rp.showCard(resultCard(), onResultBtn);
+  for(const q of active()){
+    const el=document.getElementById('nm'+q.i);
+    if(!el) continue;
+    el.addEventListener('input', ()=>{
+      q.result.name=el.value.trim();
+      if(q.result.pend){ q.result.pend.name=q.result.name; refreshBoard(); }
+    });
+    el.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); postRun(q); } });
+  }
+  const first=active().map(q=>document.getElementById('nm'+q.i)).find(Boolean);
+  if(first && !rp.isTouch) setTimeout(()=>first.focus(), 40);
+}
+function onResultBtn(m){
+  if(m==='again'){ rp.start(rp.count); return; }
+  if(m==='menu'){ rp.menu(); return; }
+  if(m==='exit'){ exitToArcade(); return; }
+  const k=/^post([01])$/.exec(m);
+  if(k) postRun(PS[+k[1]]);
+}
+function saveLocal(q, name){
+  const r=q.result;
+  r.name=name;
+  store.set('rexyLastName', name);
+  BOARD.push({name:name, total:r.total, when:r.stamp, me:true});
+  BOARD.sort((a,b)=>a.total-b.total);
+  // "me" marks this session's own rows, so both players' runs stay highlighted
+  const mine=active().map(x=>x.result && x.result.stamp).filter(v=>v!=null);
+  BOARD.forEach(e=>{ if(!mine.includes(e.when)) delete e.me; });
+  saveBoard();
+  if(r.pend){ pendingEntry=pendingEntry.filter(e=>e!==r.pend); r.pend=null; }
+}
+async function postRun(q){
+  const r=q.result;
+  if(!r || r.posted) return;
+  const el=document.getElementById('nm'+q.i);
+  const typed=((el && el.value)||'').trim().slice(0,24);
+  if(!canPost()){
+    saveLocal(q, typed||'Anon');
+    r.posted=true; r.err=false;
+    r.note='Saved to this machine\u2019s board.';
+    drawResultCard(); return;
+  }
+  if(typed && typed.length<2){ r.note='A name on the board has to be 2\u201324 characters.'; r.err=true; drawResultCard(); return; }
+  const sel=document.getElementById('ctl'+q.i);
+  const control=(sel && sel.value) || defaultControl(q.i);
+  if(rp.device(q.i)==='mouse') store.set('rexyControl', control);
+  r.note='Posting\u2026'; r.err=false; drawResultCard();
+  try{
+    const res=await window.RexyArcade.submit(r.total, control, typed);
+    saveLocal(q, (res.nameIgnored?'':typed) || window.RexyArcade.displayName || 'You');
+    r.note=(res.nameIgnored
+      ? 'Posted as '+(window.RexyArcade.displayName||'your account')+' \u2014 the leaderboard database has not had the guest-name update yet. '
+      : '')+'Posted \u2014 #'+res.rank+' on the global board.';
+    r.err=false; r.posted=true;
+    // The control is the player's own call and they make it here, after the
+    // ghost has already gone on a shelf. If they picked a different one, move it.
+    if(ghostSavedAs && ghostSavedAs!==control) regradeGhost(ghostSavedAs, control);
+  }catch(e){
+    r.note=(e && e.message) ? e.message : String(e);
+    r.err=true;
+  }
+  drawResultCard();
+}
+
+// ============================================================
+// The Rexy Players kit: one menu and controls system for the whole arcade.
+// ============================================================
+
+// The old Rexy Racer had its own "wheel sensitivity" slider, and this used to
+// hand that value over to the kit. Rob has since asked that every game and
+// every device start at x1, which the kit now does for itself, so there is
+// nothing left to carry: the Sensitivity row in Controls is the only dial.
+rp = createPlayers({
+  id:'rexyracer', canvas:cv, mode:'move', players:2,
+  title:'Rexy Racer', logo:'rexy-racer-logo.webp',   // the kit shows the logo instead of the name; title is still the alt text
+  mouseWord:'Mouse or Rexy Wheels',
+  actions:[],                       // Rexy Racer has no buttons: the wheels are everything
+  moveFilter:moveFilter,            // keep the racer's own pointer-warp guard
+  howTo:howTo, controlsLineAt:1,
+  menuExtra:menuExtra,
+  onMenu(m){
+    if(m==='snd'){ soundOn=!soundOn; store.set('rexySound',soundOn?'1':'0'); rp.menu(); }
+    if(m==='ghost'){ ghostOn=!ghostOn; store.set('rexyGhostMode',ghostOn?'1':'0'); rp.menu(); }
+    if(m==='exit'){ exitToArcade(); return; }
+    if(m && m.indexOf('car:')===0){ carId=m.slice(4); store.set('rexyCar',carId); rp.menu(); }
+  },
+  pauseInfo(){
+    return active().map(q=>(rp.twoP?'P'+(q.i+1)+' ':'')
+      +Math.max(0,q.elapsed+q.penalty-q.bonus).toFixed(2)+'s').join(' \u00b7 ');
+  },
+  onStart:startRun,
+  onState(st){
+    document.body.classList.toggle('hide-cursor', st==='play');
+    if(st==='menu'){ for(const q of PS){ q.phase='menu'; q.result=null; } pendingEntry=[]; }
+    showHud();
+  },
+});
+
+// ---- the HUD: one copy per player, inside the kit's own split-screen panes ----
+const HUD=[0,1].map(i=>{
+  const d=document.createElement('div');
+  d.className='hud';
+  d.innerHTML='<div class="pid">P'+(i+1)+'</div>'
+    +'<div><div class="lbl">Time</div><div class="val tTime">0.00</div></div>'
+    +'<div class="lap"><div class="lbl">Lap</div><div class="val tLap">1/3</div></div>'
+    +'<div class="gap"><div class="lbl">Gap</div><div class="val tGap">\u2014</div></div>'
+    +'<div class="pen"><div class="lbl">Penalty</div><div class="val tPen">0.00</div></div>'
+    +'<div class="bon"><div class="lbl">Bonus</div><div class="val tBon">-0.00</div></div>'
+    +'<div class="take"><div class="lbl">Take</div><div class="val tTake">1</div></div>'
+    +'<div class="spacer"></div>'
+    +'<div class="medal-strip"><div>GOLD <b class="tG"></b></div><div>SILVER <b class="tS"></b></div><div>BRONZE <b class="tB"></b></div></div>';
+  rp.pane(i).appendChild(d);
+  const q=c=>d.querySelector('.'+c);
+  return {box:d, tTime:q('tTime'), tPen:q('tPen'), tBon:q('tBon'), tTake:q('tTake'),
+          tLap:q('tLap'), lap:d.querySelector('.lap'), pen:d.querySelector('.pen'),
+          tGap:q('tGap'), gap:d.querySelector('.gap'),
+          take:d.querySelector('.take'),
+          tG:q('tG'), tS:q('tS'), tB:q('tB')};
+});
+function showHud(){
+  const on = rp.state==='play' || rp.state==='paused';
+  HUD.forEach((h,i)=>{
+    h.box.classList.toggle('hidden', !on || i>=rp.count);
+    h.gap.classList.toggle('hidden', !GHOST);      // nothing to be ahead of
+  });
+}
+showHud();          // the kit starts in 'menu', so onState never fires for it
+function medalStrip(){
+  if(!TRACK) return;
+  // League counts laps instead of penalty seconds, and nothing can kill you, so
+  // the "take" column has nothing to say either
+  for(const h of HUD){
+    h.lap.classList.toggle('hidden', !IS_LEAGUE);
+    h.pen.classList.toggle('hidden', IS_LEAGUE);
+    h.take.classList.toggle('hidden', IS_LEAGUE);
+  }
+  for(const h of HUD){
+    h.tG.textContent=TRACK.gold.toFixed(0)+'s';
+    h.tS.textContent=TRACK.silver.toFixed(0)+'s';
+    h.tB.textContent=TRACK.bronze.toFixed(0)+'s';
+  }
+}
+if(IS_DRAFT){
+  const t=document.createElement('div'); t.className='draftTag'; t.textContent='Test play';
+  document.body.appendChild(t);
+}
+
+// ---------- loop ----------
+// One pass of the engine over each player in turn. useView(i) points S, cam and
+// view at that player first, so everything below is the single-player code it
+// always was - it just runs twice in a 2-player race.
+let last=performance.now();
+function frame(now){
+  const dt=Math.min((now-last)/1000,.1); last=now;
+  requestAnimationFrame(frame);
+  if(!TRACK) return;
+  // poll every frame, menus included: the kit needs it for remapping and for
+  // Start-to-resume from the pause card
+  const inp=rp.poll(dt);
+  const playing = rp.state==='play';
+  if(playing){
+    for(const e of inp) applyMove(PS[e.i], e.move.x, e.move.y);
+    bumpPlayers();
+  }
+  for(const q of active()){
+    useView(q.i);
+    if(playing || S.fw.length) updatePlayer(dt, now);
+    keepView();
+  }
+  // in a 2-player race the card waits until both of them are done
+  if(playing && active().every(q=>q.phase==='finished')) showResult();
+  draw();
+}
+// ---------- the two hazard models ----------
+// Trial: the border and the furniture behave the same way. Clipping either runs
+// the penalty clock; driving your centre into it ends the run.
+function trialHazards(dt, now){
+  const edgeGap=W.edgeOvershoot(S.px,S.py);
+  const obsGap=W.obstacleGap(S.px,S.py);
+  const R=CFG.markerR;
+  const obsPen=W.obstaclePenetration(S.px,S.py);
+  if(edgeGap>CFG.edgePad || obsPen>CFG.obsKillDepth){
+    startDeath();
+  } else if((S.penalising=(edgeGap+R>0)||(obsGap<R))){
+    S.penalty+=dt; S.flash=Math.min(1,S.flash+dt*7);
+    if(!S.wasPenalising){
+      S.touches++;
+      if(now-lastTick>350){ lastTick=now; play('tick',0.45); }
+    }
+  } else S.flash=Math.max(0,S.flash-dt*4);
+  S.warning=(edgeGap+R>-CFG.warnBand)||(obsGap<R+CFG.warnBand);
+  S.warnGlow=S.warning?Math.min(1,S.warnGlow+dt*6):Math.max(0,S.warnGlow-dt*4);
+  S.wasPenalising=S.penalising;
+}
+
+// League: nothing is fatal and there is no penalty clock. Every mistake takes
+// grip instead, so it costs you exactly the time it costs you.
+//   grass    - you keep driving, at a quarter of the speed
+//   cones     - you shoulder them aside at 40%
+//   barriers  - they do not move: a dead stop, then back up to speed over a second
+function leagueHazards(dt, now){
+  const R=CFG.markerR;
+  const edgeGap=W.edgeOvershoot(S.px,S.py);
+
+  // Solid furniture first: push the marker back out of it before anything else
+  // reads a position, so a barrier is a wall rather than a thing you sit inside.
+  // The push leaves you resting exactly on its edge, so "still up against it" is
+  // asked with a couple of units to spare - without that, every frame reads as a
+  // fresh collision and a barrel would stop you again and again for ever.
+  const LATCH=3;
+  const hits=W.obstacleContacts(S.px,S.py,R+LATCH);
+  let soft=false, solid=false, leaning=false;
+  for(const h of hits){
+    if(RacerCore.LEAGUE_SOFT[h.o.t]) { if(h.gap<R) soft=true; continue; }
+    leaning=true;
+    if(h.gap>=R) continue;                 // near it, but not actually into it
+    solid=true;
+    const n=W.obstacleNearest(h.o,S.px,S.py);
+    let nx=S.px-n[0], ny=S.py-n[1], d=Math.hypot(nx,ny);
+    if(d<1e-6){ nx=S.px-h.o.x; ny=S.py-h.o.y; d=Math.hypot(nx,ny)||1; }
+    S.px=n[0]+nx/d*R; S.py=n[1]+ny/d*R;
+  }
+  // only a fresh contact costs you the stop: leaning on a barrel is already
+  // costing you everything it can
+  if(solid && !S.onSolid){
+    S.stopT=LG.stopTime; S.rampT=0; S.touches++;
+    if(now-lastTick>200){ lastTick=now; play('tick',0.6); }
+  }
+  S.onSolid=leaning;
+
+  let grip=1;
+  if(edgeGap>0) grip=Math.min(grip, LG.grassGrip);     // centre off the tarmac
+  if(soft)      grip=Math.min(grip, LG.coneGrip);
+  if(S.stopT>0){
+    S.stopT=Math.max(0,S.stopT-dt);
+    grip=0;
+    if(S.stopT<=0) S.rampT=LG.rampTime;                // the half-second is up: wind back up
+  } else if(S.rampT>0){
+    S.rampT=Math.max(0,S.rampT-dt);
+    grip=Math.min(grip, 1-S.rampT/LG.rampTime);
+  }
+  S.grip=grip;
+
+  // The red is how much trouble you are in, not a warning of a death that
+  // cannot come: deeper onto the grass burns brighter, and a barrier is full red.
+  const deep=Math.max(0, edgeGap+R)/(R*2);
+  const target=Math.min(1, Math.max(leaning||S.stopT>0 ? 1 : 0, soft ? 0.6 : 0, deep));
+  S.flash += (target-S.flash) * Math.min(1, dt*8);
+  S.penalising=false; S.wasPenalising=false;           // no penalty clock in League
+  const obsGap=W.obstacleGap(S.px,S.py);
+  S.warning=(edgeGap+R>-CFG.warnBand)||(obsGap<R+CFG.warnBand);
+  S.warnGlow=S.warning?Math.min(1,S.warnGlow+dt*6):Math.max(0,S.warnGlow-dt*4);
+}
+
+// League gates: lines drawn right across the track, so unlike a checkpoint
+// circle you can sail past the end of one and miss it. gates[0] is the
+// start/finish line; the rest are the lap's checkpoints. The line only counts a
+// lap once every other gate has been crossed, and only crossed the right way -
+// so the course cannot be short-cut, and a lap cannot be farmed by reversing
+// back and forth over the line.
+function leagueGates(){
+  const from=[S.ppx,S.ppy], to=[S.px,S.py];
+  if(from[0]===to[0] && from[1]===to[1]) return;
+  for(let i=0;i<GATES.length;i++){
+    if(RacerCore.crossGate(GATES[i], from, to) <= 0) continue;
+    if(i>0){ if(!S.gatesHit[i]){ S.gatesHit[i]=true; play('tick',0.5); } continue; }
+    // the start/finish line
+    if(GATES.length>1 && !S.gatesHit.slice(1).every(Boolean)) continue;
+    S.gatesHit=GATES.map(()=>false);
+    if(S.lap>=TRACK.laps){ crossLine(); return; }
+    S.lap++;
+    play('medal',0.5);
+  }
+}
+
+function updatePlayer(dt, now){
+  S.pulse=(S.pulse+dt)%1;
+  if(S.lightT<CFG.lightEnd) S.lightT+=dt;
+
+  // one callout per light stage: roll camera, camera speed, action
+  if(S.lightT<CFG.lightEnd){
+    const stage = S.lightT<CFG.lightStep ? 0 : S.lightT<CFG.lightGo ? 1 : 2;
+    if(stage!==S.lightStage){
+      S.lightStage=stage;
+      play(['beep','beep','go'][stage], 0.95);
+    }
+  }
+  if(S.phase==='lights' && S.lightT>=CFG.lightGo) S.phase='running';
+
+  if(S.phase==='dying'){
+    S.dieT+=dt;
+    if(S.dieT>=CFG.deathTime) finishDeath();
+  }
+
+  if(S.phase==='running'){
+    if(S.moved) S.elapsed+=dt;
+    if(IS_LEAGUE) leagueHazards(dt, now); else trialHazards(dt, now);
+    recordSample(S); updateGap(S);
+
+    // coins: the grab is generous, the risk is in reaching for them
+    for(let i=0;i<TRACK.coins.length;i++){
+      if(S.coinsGot[i]) continue;
+      const cn=TRACK.coins[i], cdx=S.px-cn.x, cdy=S.py-cn.y;
+      const rr=TRACK.coinR+CFG.markerR*RacerCore.RULES.coinGrabExtra;
+      if(cdx*cdx+cdy*cdy < rr*rr){ S.coinsGot[i]=true; S.bonus+=TRACK.coinBonus; sfxCoin(); }
+    }
+    // one synthesised "clap-pa" per chomp cycle, only while actually moving
+    const cyc=Math.floor(S.chompDist/CFG.chompPeriod);
+    if(cyc!==S.lastChompCycle){
+      if(S.lastChompCycle>=0 && S.moved) sfxClappy();
+      S.lastChompCycle=cyc;
+    }
+
+    if(IS_LEAGUE) leagueGates();
+    else {
+      let all=true;
+      for(let i=0;i<TRACK.checkpoints.length;i++){
+        if(!S.hits[i]){
+          const c=TRACK.checkpoints[i],dx=S.px-c[0],dy=S.py-c[1];
+          if(dx*dx+dy*dy<CFG.cpR*CFG.cpR) S.hits[i]=true; else all=false;
+        }
+      }
+      if(all){
+        const dx=S.px-TRACK.finish[0],dy=S.py-TRACK.finish[1];
+        if(dx*dx+dy*dy<CFG.finishR*CFG.finishR) crossLine();
+      }
+    }
+  }
+
+  if(S.phase==='celebrate'){
+    S.celT+=dt;
+    // ease back to the whole level, recomputed each frame so a resize can't strand it
+    const k=Math.min(1,S.celT/CFG.zoomTime), e=1-Math.pow(1-k,3), z=wholeLevelView();
+    cam.x=S.zoom0.x+(z.x-S.zoom0.x)*e;
+    cam.y=S.zoom0.y+(z.y-S.zoom0.y)*e;
+    cam.s=S.zoom0.s+(z.s-S.zoom0.s)*e;
+    if(S.celT>=S.fwNext && S.celT<CFG.celebrateTime-0.35){
+      S.fwNext=S.celT+0.15+Math.random()*0.22;
+      launchFirework();
+    }
+    if(S.celT>=CFG.celebrateTime+CFG.holdEnd) S.phase='finished';
+  }
+  if(S.fw.length) updateFireworks(dt);
+
+  // The view sits exactly on the marker: no easing between hand and picture, so
+  // the track slides under a pointer that never drifts. The blank apron keeps
+  // him clear of the screen edges. The celebration drives the camera itself.
+  if(S.phase!=='celebrate' && S.phase!=='finished'){ cam.x=S.px; cam.y=S.py; }
+}
+
+function strokeRoads(extra, style){
+  ctx.strokeStyle=style; ctx.lineCap='round'; ctx.lineJoin='round';
+  for(const r of ROAD_PATHS){ ctx.lineWidth=r.w+extra; ctx.stroke(r.path); }
+  if(KERB_PATH && extra>0){ ctx.lineWidth=extra; ctx.stroke(KERB_PATH); }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0d1015'; ctx.fillRect(0,0,cv.width,cv.height);
+  for(const q of active()){
+    useView(q.i);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(view.ox,view.oy,view.w,view.h); ctx.clip();
+    drawView();
+    ctx.restore();
+    keepView();
+    const h=HUD[q.i];
+    h.tTime.textContent=S.elapsed.toFixed(2);
+    if(IS_LEAGUE) h.tLap.textContent=Math.min(S.lap,TRACK.laps)+'/'+TRACK.laps;
+    if(GHOST){
+      // the arrow says which way, so there is nothing to work out from a sign
+      const gp=S.gap;
+      h.tGap.textContent = gp==null ? '\u2014'
+        : (gp>=0?'\u25b2':'\u25bc')+Math.min(99,Math.abs(gp)).toFixed(2);
+      h.tGap.style.color = gp==null ? '#7ec4ff' : gp>=0 ? 'var(--accent)' : 'var(--bad)';
+    }
+    h.tPen.textContent=S.penalty.toFixed(2);
+    h.tPen.style.opacity=S.penalty>0?1:.35;
+    h.tBon.textContent='-'+S.bonus.toFixed(2);
+    h.tBon.style.opacity=S.bonus>0?1:.35;
+    h.tTake.textContent=(S.deaths+1);
+  }
+}
+function drawView(){
+  // Textures are patterns, and a pattern drawn at a new scale has to be
+  // re-rasterised - fine at a fixed zoom, but that is 90ms a frame while the
+  // camera pulls back. So the celebration uses the textures' flat average
+  // colours, which at that distance look the same anyway.
+  const moving = S.phase==='celebrate' || S.phase==='finished';
+  if(moving){ ctx.fillStyle=CFG.grassFlat; ctx.fillRect(view.ox,view.oy,view.w,view.h); }
+  // grass surround, locked to world space so it does not slide under the camera
+  if(!moving && grassPat && typeof DOMMatrix!=='undefined' && grassPat.setTransform){
+    const gk=(CFG.grassTileWorld*cam.s)/IMG.grass.width;
+    const gm=new DOMMatrix(); gm.a=gk; gm.d=gk; gm.e=SX(0); gm.f=SY(0);
+    try{ grassPat.setTransform(gm); ctx.fillStyle=grassPat; ctx.fillRect(view.ox,view.oy,view.w,view.h); }catch(e){}
+  }
+
+  worldTransform();
+  // the level's backdrop artwork, laid on the ground under the track
+  const bd=TRACK.backdrop, bi=IMG.backdrop;
+  if(bd && bi && bi.complete && bi.naturalWidth){
+    ctx.globalAlpha=bd.opacity==null?1:bd.opacity;
+    ctx.drawImage(bi,bd.x,bd.y,bd.w,bd.h);
+    ctx.globalAlpha=1;
+  }
+  drawStickers('ground');
+  // the tolerance shoulder, straddling every edge
+  strokeRoads(CFG.edgePad*2,'#1b212a');
+
+  // the road surface; the pattern is scaled in world units and the canvas
+  // transform carries it to the screen, so the tiles stay put as the camera moves
+  let surface = moving ? CFG.roadFlat : '#2c333e';
+  if(!moving && asphaltPat && typeof DOMMatrix!=='undefined' && asphaltPat.setTransform){
+    const k=CFG.tileWorld/IMG.asphalt.width;
+    try{ asphaltPat.setTransform(new DOMMatrix([k,0,0,k,0,0])); surface=asphaltPat; }catch(e){}
+  }
+  strokeRoads(0,surface);
+  if(KERB_PATH){ ctx.fillStyle=surface; ctx.fill(KERB_PATH,'evenodd'); }
+
+  // centre dashes on open roads, a kerb line on the maze
+  if(ROAD_PATHS.length){
+    ctx.strokeStyle='rgba(255,255,255,.13)';
+    ctx.lineWidth=Math.max(1/cam.s,4);
+    ctx.setLineDash([26,30]);
+    for(const r of ROAD_PATHS) ctx.stroke(r.path);
+    ctx.setLineDash([]);
+  }
+  if(KERB_PATH){ ctx.strokeStyle='rgba(160,175,195,.35)'; ctx.lineWidth=7; ctx.stroke(KERB_PATH); }
+  drawStickers('road');
+  ctx.setTransform(1,0,0,1,0,0);
+
+  drawFurniture();
+  drawGraves();
+  if(IS_LEAGUE) drawGates(); else drawFinishLine();
+  drawStart();
+  drawCoins();
+  worldTransform(); drawStickers('top'); ctx.setTransform(1,0,0,1,0,0);
+  drawGhost();
+  drawPlayers();
+  drawLights();
+  if(S.phase!=='celebrate' && S.phase!=='finished') drawMinimap();   // hidden during the whole-logo reveal
+  drawFireworks();
+}
+
+// Decorative images placed in the level editor, drawn in world space on one of
+// three layers: the grass, the road surface, or on top. Clappy drives over them.
+function drawStickers(layer){
+  const L=TRACK.stickers;
+  if(!L||!L.length) return;
+  for(const s of L){
+    if((s.layer||'ground')!==layer) continue;
+    const im=STK[s.img];
+    if(!im||!im.complete||!im.naturalWidth) continue;
+    ctx.save();
+    ctx.translate(s.x,s.y); ctx.rotate((s.a||0)*Math.PI/180);
+    ctx.globalAlpha=s.opacity==null?1:s.opacity;
+    ctx.drawImage(im,-s.w/2,-s.h/2,s.w,s.h);
+    ctx.restore();
+  }
+}
+
+// A straight chequered strip across the road: 50-unit squares, two along the
+// direction of travel (finishYaw) and one row per 50 units of road width.
+function drawFinishLine(){
+  const sq=50, rows=FIN.rows;
+  ctx.save();
+  worldTransform();
+  if(FIN.clip) ctx.clip(KERB_PATH,'evenodd');
+  ctx.translate(TRACK.finish[0], TRACK.finish[1]);
+  ctx.rotate((TRACK.finishYaw||0)*Math.PI/180);
+  for(let i=0;i<rows;i++) for(let j=0;j<2;j++){
+    ctx.fillStyle=(i+j)%2?'#f2f4f8':'#11151b';
+    ctx.fillRect(-sq+j*sq, -rows*sq/2+i*sq, sq, sq);
+  }
+  ctx.restore();
+  ctx.setTransform(1,0,0,1,0,0);
+}
+
+// League gates. The first one is the start/finish line and gets the chequers;
+// the rest are the lap's checkpoints, drawn as a bar right across the track with
+// chevrons showing which way through it counts - they are lines, not circles, so
+// the whole point is that you can see where the ends of one are and miss them.
+function drawGates(){
+  ctx.save(); worldTransform();
+  for(let i=GATES.length-1;i>=0;i--){
+    const g=GATES[i], gi=GATE_INFO[i];
+    const hit=!!S.gatesHit[i];
+    ctx.save();
+    ctx.translate(gi.mid[0], gi.mid[1]);
+    ctx.rotate(gi.deg*Math.PI/180);          // +x now runs along the gate, +y forwards
+    if(i===0){
+      const sq=50, rows=Math.max(2,Math.round(gi.len/sq));
+      for(let r=0;r<rows;r++) for(let j=0;j<2;j++){
+        ctx.fillStyle=(r+j)%2?'#f2f4f8':'#11151b';
+        ctx.fillRect(-gi.len/2+r*(gi.len/rows), -sq+j*sq, gi.len/rows, sq);
+      }
+    } else {
+      ctx.fillStyle = hit ? 'rgba(70,211,154,.35)' : 'rgba(246,190,26,.75)';
+      ctx.fillRect(-gi.len/2, -11, gi.len, 22);
+      // chevrons pointing the way through: cross it the other way and it does not count
+      ctx.strokeStyle = hit ? 'rgba(70,211,154,.5)' : 'rgba(246,190,26,.95)';
+      ctx.lineWidth=9; ctx.lineCap='round'; ctx.lineJoin='round';
+      const step=Math.max(140, gi.len/5);
+      for(let x=-gi.len/2+step/2; x<gi.len/2; x+=step){
+        ctx.beginPath();
+        ctx.moveTo(x-34, -40); ctx.lineTo(x, -6); ctx.lineTo(x+34, -40);
+        ctx.stroke();
+      }
+      // the posts, so the ends of the line read at a glance
+      ctx.fillStyle = hit ? 'rgba(70,211,154,.7)' : '#f6be1a';
+      for(const x of [-gi.len/2, gi.len/2]){
+        ctx.beginPath(); ctx.arc(x, 0, 18, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.setTransform(1,0,0,1,0,0);
+}
+
+function drawStart(){
+  const p=TRACK.start;
+  if(TRACK.startStyle==='cap'){
+    // fill (disc around the start) ∩ (the road), so a rounded road end fills exactly
+    const radius=170;
+    ctx.save(); worldTransform();
+    ctx.beginPath(); ctx.arc(p[0],p[1],radius,0,Math.PI*2); ctx.clip();
+    if(KERB_PATH) ctx.clip(KERB_PATH,'evenodd');
+    ctx.fillStyle='rgba(79,143,203,.55)';
+    ctx.fillRect(p[0]-radius,p[1]-radius,radius*2,radius*2);
+    ctx.strokeStyle='rgba(79,143,203,.9)'; ctx.lineWidth=10;
+    ctx.beginPath(); ctx.arc(p[0],p[1],radius*0.72,0,Math.PI*2); ctx.stroke();
+    ctx.restore(); ctx.setTransform(1,0,0,1,0,0);
+  } else {
+    ctx.beginPath(); ctx.arc(SX(p[0]),SY(p[1]),14*cam.s,0,Math.PI*2);
+    ctx.fillStyle='rgba(49,209,88,.8)'; ctx.fill();
+  }
+}
+
+function drawFurniture(){
+  for(const o of TRACK.obstacles){
+    ctx.save();
+    ctx.translate(SX(o.x),SY(o.y));
+    ctx.rotate((o.a||0)*Math.PI/180);
+    const rad=(o.h!=null?o.h:Math.max(o.hx,o.hy))*cam.s;
+    if(o.t==='cone'){
+      const r=rad,P=PAL.cone;
+      ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);      ctx.fillStyle=P.base;ctx.fill();
+      ctx.beginPath();ctx.arc(0,0,r*0.84,0,Math.PI*2); ctx.fillStyle=P.body;ctx.fill();
+      ctx.beginPath();ctx.arc(0,0,r*0.56,0,Math.PI*2); ctx.fillStyle=P.band;ctx.fill();
+      ctx.beginPath();ctx.arc(0,0,r*0.32,0,Math.PI*2); ctx.fillStyle=P.tip; ctx.fill();
+    } else if(o.t==='barrel'){
+      const r=rad,P=PAL.barrel;
+      ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);      ctx.fillStyle=P.rim; ctx.fill();
+      ctx.beginPath();ctx.arc(0,0,r*0.88,0,Math.PI*2); ctx.fillStyle=P.body;ctx.fill();
+      ctx.beginPath();ctx.arc(0,0,r*0.6,0,Math.PI*2);
+      ctx.strokeStyle=P.hoop;ctx.lineWidth=Math.max(1,r*0.13);ctx.stroke();
+      ctx.beginPath();ctx.arc(0,0,r*0.22,0,Math.PI*2); ctx.fillStyle=P.top; ctx.fill();
+    } else {
+      const w=o.hx*2*cam.s,h=o.hy*2*cam.s,P=PAL.barrier;
+      ctx.fillStyle=P.body; ctx.fillRect(-w/2,-h/2,w,h);
+      ctx.fillStyle=P.light; ctx.fillRect(-w/2,-h/2,w,Math.max(1,h*0.22));
+      ctx.strokeStyle=P.edge; ctx.lineWidth=Math.max(1,Math.min(w,h)*0.12);
+      ctx.strokeRect(-w/2,-h/2,w,h);
+    }
+    ctx.restore();
+  }
+}
+
+function drawGraves(){
+  const P=PAL.grave;
+  for(const g of S.graves){
+    const x=SX(g.x),y=SY(g.y),w=52*cam.s,h=64*cam.s;
+    ctx.save(); ctx.translate(x,y);
+    ctx.beginPath(); ctx.ellipse(0,h*0.42,w*0.72,h*0.16,0,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,0,0,.42)'; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-w/2,h*0.4); ctx.lineTo(-w/2,-h*0.1);
+    ctx.arc(0,-h*0.1,w/2,Math.PI,0);
+    ctx.lineTo(w/2,h*0.4); ctx.closePath();
+    ctx.fillStyle=P.stone; ctx.fill();
+    ctx.strokeStyle=P.shade; ctx.lineWidth=Math.max(1,2*cam.s); ctx.stroke();
+    ctx.strokeStyle=P.mark; ctx.lineWidth=Math.max(1.5,5*cam.s); ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(0,-h*0.28); ctx.lineTo(0,h*0.12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-w*0.2,-h*0.1); ctx.lineTo(w*0.2,-h*0.1); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawCoins(){
+  for(let i=0;i<TRACK.coins.length;i++){
+    if(S.coinsGot[i]) continue;
+    const c=TRACK.coins[i], x=SX(c.x), y=SY(c.y);
+    const puls=1+0.08*Math.sin(S.pulse*Math.PI*2+i);
+    const r=TRACK.coinR*cam.s*0.78*puls;
+    ctx.beginPath(); ctx.arc(x,y,r*1.5,0,Math.PI*2);
+    ctx.fillStyle='rgba(246,190,26,.16)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle='#f6be1a'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x,y,r*0.62,0,Math.PI*2);
+    ctx.strokeStyle='rgba(120,84,0,.55)'; ctx.lineWidth=Math.max(1,r*0.16); ctx.stroke();
+  }
+}
+
+// Both Clappys appear in both halves of the screen - they are solid, so you
+// have to be able to see the one you are about to barge. Yours is drawn last,
+// so it is never hidden behind the other.
+function drawPlayers(){
+  const me=S;
+  for(const q of active()) if(q!==me) drawClappy(q,false);
+  drawClappy(me,true);
+}
+function drawClappy(p, mine){
+  if(p.phase==='menu'||p.phase==='loading') return;
+  const x=SX(p.px),y=SY(p.py);
+  let alpha=1, scale=1;
+  if(p.phase==='dying'){
+    const k=Math.min(1,p.dieT/CFG.deathTime);
+    alpha=1-k; scale=1-k*0.55;
+  }
+  if(alpha<=0.01) return;
+
+  const hot=p.flash,warn=p.warnGlow,d=CFG.markerR*2*cam.s*scale;
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  const car0 = carFor(), hasCar = carDrawable(car0);
+  const glow=Math.max(hot,warn*0.55);
+  if(glow>0.02){
+    ctx.beginPath(); ctx.arc(x,y,d*0.8*(1+hot*.28),0,Math.PI*2);
+    ctx.fillStyle='rgba(255,59,48,'+(0.14+glow*0.5)+')'; ctx.fill();
+  } else if(hasCar){
+    ctx.beginPath(); ctx.arc(x,y,d*0.56,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,0,0,.38)'; ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.arc(x,y,d*0.72,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,194,51,.16)'; ctx.fill();
+  }
+  // In a race the stripes alone are easy to lose on a half-width pane, so each
+  // Clappy also wears his player colour, and yours carries a white outer ring.
+  if(rp.twoP){
+    ctx.beginPath(); ctx.arc(x,y,d*0.60,0,Math.PI*2);
+    ctx.strokeStyle = p.i ? 'rgba(79,143,203,.95)' : 'rgba(215,52,44,.95)';
+    ctx.lineWidth=Math.max(2,d*0.055); ctx.stroke();
+    if(mine){
+      ctx.beginPath(); ctx.arc(x,y,d*0.69,0,Math.PI*2);
+      ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=Math.max(1.5,d*0.03); ctx.stroke();
+    }
+  }
+  if(hasCar){
+    drawCarToken(car0, x, y, d, p.heading);
+    // A ring round the car you are steering. In 2 players it is the player's
+    // own colour, because both of them may well have picked the same car; on
+    // your own it is a plain light rim, so you are never the one in doubt when
+    // a ghost is running the same line.
+    ctx.beginPath(); ctx.arc(x,y,d*0.5,0,Math.PI*2);
+    ctx.strokeStyle = rp.twoP ? (p.i ? 'rgba(79,143,203,.95)' : 'rgba(215,52,44,.95)')
+                              : 'rgba(255,255,255,.55)';
+    ctx.lineWidth=Math.max(1.5, d*(rp.twoP?0.06:0.04)); ctx.stroke();
+    if(hot>0.02){
+      ctx.beginPath(); ctx.arc(x,y,d*0.5,0,Math.PI*2);
+      ctx.strokeStyle='rgba(255,59,48,'+(0.55+hot*0.45)+')';
+      ctx.lineWidth=Math.max(2,d*0.07); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+  const im = p.i ? (IMG.chomp2||IMG.chomp) : IMG.chomp;
+  const ready = im && (im.tagName==='CANVAS' || (im.complete && im.naturalWidth));
+  if(ready){
+    const F=im.height||im.naturalHeight;             // square frames laid out in a row
+    const n=Math.max(1, Math.round((im.width||im.naturalWidth)/F));
+    const SEQ=[0,1,2,3,2,1];
+    const moving=(performance.now()-p.lastMoveAt) < 130;
+    let fi=0;
+    if(moving){
+      const t=(p.chompDist % CFG.chompPeriod)/CFG.chompPeriod;
+      fi=SEQ[Math.floor(t*SEQ.length) % SEQ.length];
+    }
+    fi=Math.min(fi, n-1);
+    // Mirror rather than rotate past vertical, so the eye stays on top when he
+    // travels right-to-left: rotate(a) then scaleX(-1), with |a| kept under 90 degrees.
+    let a=p.heading;
+    while(a >  Math.PI) a -= Math.PI*2;
+    while(a < -Math.PI) a += Math.PI*2;
+    const flip = Math.abs(a) > Math.PI/2;
+    if(flip) a = a > 0 ? a - Math.PI : a + Math.PI;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(a);
+    if(flip) ctx.scale(-1,1);
+    ctx.drawImage(im, fi*F, 0, F, F, -d/2, -d/2, d, d);
+    ctx.restore();
+  } else { ctx.beginPath();ctx.arc(x,y,d*.32,0,Math.PI*2);ctx.fillStyle='#ffc233';ctx.fill(); }
+  if(hot>0.02){
+    ctx.beginPath(); ctx.arc(x,y,d*0.52,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,59,48,'+(0.55+hot*0.45)+')';
+    ctx.lineWidth=Math.max(2,d*0.06); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// P2's Clappy is the same artwork with his red stripes turned blue. The red in
+// the sheet is flat and saturated, so swapping it pixel by pixel is exact and
+// there is no second drawing to keep in step with the first.
+function blueClappy(im){
+  try{
+    const c=document.createElement('canvas');
+    c.width=im.naturalWidth; c.height=im.naturalHeight;
+    const g=c.getContext('2d');
+    g.drawImage(im,0,0);
+    const dat=g.getImageData(0,0,c.width,c.height), a=dat.data;
+    for(let k=0;k<a.length;k+=4){
+      const r=a[k], gr=a[k+1], b=a[k+2];
+      // a stripe pixel: strongly red, and dark in BOTH other channels. The test
+      // has to exclude Clappy's yellow body, which is red-heavy too (255,205,5).
+      if(a[k+3]>8 && r>80 && gr<110 && b<110 && r-gr>60 && r-b>60){
+        a[k]  = Math.round(b*0.30 + 79);              // pure red lands on the arcade blue #4f8fcb
+        a[k+1]= Math.round(gr*0.45 + 143);
+        a[k+2]= Math.round(r*0.55 + 63);
+      }
+    }
+    g.putImageData(dat,0,0);
+    return c;
+  }catch(e){ return null; }     // a browser that won't read the pixels just leaves him red
+}
+
+// Koen's own start light: one red, then two red, then green.
+function drawLights(){
+  if(S.lightT>=CFG.lightEnd) return;
+  const t=S.lightT;
+  const key = t<CFG.lightStep ? 'light1' : t<CFG.lightGo ? 'light2' : 'light3';
+  const im=IMG[key];
+  if(!im||!im.complete||!im.naturalWidth) return;
+  let a=1;
+  if(t>CFG.lightGo) a=Math.max(0,1-(t-CFG.lightGo)/(CFG.lightEnd-CFG.lightGo));
+  const w=Math.min(view.w*0.17,210*DPR), h=w*im.naturalHeight/im.naturalWidth;
+  // directly above the marker, so the player stays visible and can go on green
+  const x=SX(S.px)-w/2, y=SY(S.py)-h-CFG.markerR*1.5*cam.s;
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.drawImage(im,x,y,w,h);
+  ctx.restore();
+}
+
+function drawMinimap(){
+  const pad=16*DPR;
+  const {x0,y0,x1,y1}=MINI_B;
+  // 230px is right on a full screen, but a split pane - or a phone in landscape -
+  // is far narrower, so hold the map to a share of the pane it actually sits in.
+  let w=Math.min(CFG.miniW*DPR, view.w*0.26);
+  let s=w/(x1-x0), h=(y1-y0)*s;
+  const hMax=view.h*0.40;
+  if(h>hMax){ s=hMax/(y1-y0); w=(x1-x0)*s; h=hMax; }
+  const ox=view.ox+view.w-w-pad, oy=view.oy+view.h-h-pad;
+  const mx=x=>ox+(x-x0)*s,my=y=>oy+(y-y0)*s;
+  ctx.save();
+  ctx.fillStyle='rgba(13,16,21,.82)';ctx.strokeStyle='#232b36';ctx.lineWidth=1*DPR;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(ox-8*DPR,oy-8*DPR,w+16*DPR,h+16*DPR,8*DPR);
+  else ctx.rect(ox-8*DPR,oy-8*DPR,w+16*DPR,h+16*DPR);
+  ctx.fill();ctx.stroke();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(ox-8*DPR,oy-8*DPR,w+16*DPR,h+16*DPR); ctx.clip();
+  ctx.setTransform(s,0,0,s, ox-x0*s, oy-y0*s);
+  ctx.strokeStyle='#39424f';ctx.lineCap='round';ctx.lineJoin='round';
+  for(const r of ROAD_PATHS){ ctx.lineWidth=Math.max(1.5*DPR/s,r.w); ctx.stroke(r.path); }
+  if(KERB_PATH){ ctx.fillStyle='#39424f'; ctx.fill(KERB_PATH,'evenodd'); }
+  ctx.restore();
+  // street furniture, in its own colours, drawn under the checkpoint pips
+  for(const o of TRACK.obstacles){
+    ctx.beginPath();ctx.arc(mx(o.x),my(o.y),1.8*DPR,0,Math.PI*2);
+    ctx.fillStyle = o.t==='cone' ? 'rgba(232,98,42,.88)'
+                  : o.t==='barrel' ? 'rgba(201,59,59,.88)' : 'rgba(140,133,128,.88)';
+    ctx.fill();
+  }
+  if(IS_LEAGUE){
+    ctx.lineWidth=2.4*DPR; ctx.lineCap='butt';
+    for(let i=0;i<GATES.length;i++){
+      const g=GATES[i];
+      ctx.strokeStyle = i===0 ? 'rgba(242,244,248,.9)'
+                      : S.gatesHit[i] ? 'rgba(70,211,154,.8)' : 'rgba(246,190,26,.9)';
+      ctx.beginPath(); ctx.moveTo(mx(g[0][0]),my(g[0][1])); ctx.lineTo(mx(g[1][0]),my(g[1][1])); ctx.stroke();
+    }
+  } else for(let i=0;i<TRACK.checkpoints.length;i++){
+    if(S.hits[i]) continue;
+    const c=TRACK.checkpoints[i];
+    ctx.beginPath();ctx.arc(mx(c[0]),my(c[1]),2.2*DPR,0,Math.PI*2);
+    ctx.fillStyle='rgba(139,151,168,.65)';ctx.fill();
+  }
+  for(const g of S.graves){
+    ctx.beginPath();ctx.arc(mx(g.x),my(g.y),2.6*DPR,0,Math.PI*2);
+    ctx.fillStyle='rgba(139,151,168,.9)';ctx.fill();
+  }
+  ctx.beginPath();ctx.arc(mx(TRACK.finish[0]),my(TRACK.finish[1]),3.4*DPR,0,Math.PI*2);
+  ctx.fillStyle='#f2f4f8';ctx.fill();
+  for(const q of active()){
+    if(q.phase==='menu'||q.phase==='loading') continue;
+    const mine=q===S;
+    ctx.beginPath();ctx.arc(mx(q.px),my(q.py),(mine?3.8:3.0)*DPR,0,Math.PI*2);
+    ctx.fillStyle = mine ? (q.flash>.5?'#ff3b30':'#ffc233') : (q.i?'#4f8fcb':'#d7342c');
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------- boot ----------
+async function getJSON(url, fresh){
+  const r=await fetch(url, fresh?{cache:'no-cache'}:{});
+  if(!r.ok) throw new Error(url+' — HTTP '+r.status);
+  return r.json();
+}
+function readDraft(){
+  const raw=store.get(DRAFT_KEY,null);
+  if(!raw) throw new Error('No draft level yet — press Test play in the level editor.');
+  return JSON.parse(raw);
+}
+function applyLevel(raw){
+  TRACK=RacerCore.normalise(raw);
+  GAME_ID=TRACK.id;
+  CFG.edgePad=TRACK.edgePad;
+  document.title='Rexy Racer — '+TRACK.title;
+  BOARD_KEY = IS_DRAFT ? 'rexyBoard_draft' : (TRACK.boardKey || 'rexyBoard_'+TRACK.id);
+  BOARD=loadBoard();
+  prepareGeometry();
+  for(const q of PS){
+    q.px=TRACK.start[0]; q.py=TRACK.start[1];
+    q.gx=q.px; q.gy=q.py;
+    q.hits=TRACK.checkpoints.map(()=>false);
+    q.coinsGot=TRACK.coins.map(()=>false);
+    q.gatesHit=GATES.map(()=>false); q.lap=1; q.grip=1;
+    useView(q.i); centreCam(); keepView();
+  }
+  S=PS[0];
+  medalStrip();
+}
+// level images live next to the level file (levels/<id>/...), or inline as data: URLs in test play
+function levelSrc(s){ return /^(data:|https?:|blob:)/.test(s) ? s : 'levels/'+s; }
+function loadAssets(){
+  const tex=TRACK.textures||{};
+  const custom={
+    grass:   tex.grass && tex.grass.src ? levelSrc(tex.grass.src) : null,
+    asphalt: tex.road  && tex.road.src  ? levelSrc(tex.road.src)  : null
+  };
+  if(tex.grass && tex.grass.tile) CFG.grassTileWorld=tex.grass.tile;
+  if(tex.road  && tex.road.tile)  CFG.tileWorld=tex.road.tile;
+  for(const k in ART){
+    const i=new Image(); IMG[k]=i;
+    if(k==='asphalt') i.onload=()=>{ try{ asphaltPat=ctx.createPattern(i,'repeat'); }catch(e){} };
+    if(k==='grass')   i.onload=()=>{ try{ grassPat=ctx.createPattern(i,'repeat'); }catch(e){} };
+    if(k==='chomp')   i.onload=()=>{ IMG.chomp2=blueClappy(i); };     // P2, in blue stripes
+    // a custom texture that fails to load falls back to the standard one
+    if(custom[k]) i.onerror=()=>{ if(i.src!==ART[k]){ CFG.tileWorld=620; CFG.grassTileWorld=900; i.src=ART[k]; } };
+    i.src=custom[k]||ART[k];
+  }
+  if(TRACK.backdrop && TRACK.backdrop.src){ const b=new Image(); b.src=levelSrc(TRACK.backdrop.src); IMG.backdrop=b; }
+  const imgs=TRACK.images||{};
+  for(const id in imgs){ const b=new Image(); b.src=levelSrc(imgs[id]); STK[id]=b; }
+  for(const k in SND){ const a=new Audio(SND[k]); a.preload='auto'; AUD[k]=a; }
+}
+
+// a handle for automated testing, the way the kit's demo and Pea Shooter have one
+window.RexyRacer={ get rp(){return rp;}, PS:PS, get track(){return TRACK;} };
+
+(async function boot(){
+  requestAnimationFrame(frame);
+  try{
+    const lv = IS_DRAFT ? Promise.resolve(readDraft()) : getJSON('levels/'+LEVEL_ID+'.json', true);
+    const got = await Promise.all([getJSON('art.json'), getJSON('snd.json'), lv,
+                                   getJSON('cars.json').catch(()=>null)]);
+    ART=got[0]; SND=got[1];
+    CARS=got[3];
+    if(CARS && !carById(carId)) carId=CARS.cars[0].id;
+    applyLevel(got[2]);
+    loadAssets();
+    for(const q of PS) q.phase='menu';
+    rp.menu();
+  }catch(e){
+    rp.showCard('<h2>Level not found</h2><div class="note err">'+esc((e && e.message) || String(e))+'</div>');
+    return;
+  }
+  // the editor rewrote the draft: pick it up, unless a run is under way
+  if(IS_DRAFT) addEventListener('storage', e=>{
+    if(e.key===DRAFT_KEY && (rp.state==='menu'||rp.state==='over')) location.reload();
+  });
+  if(IN_ARCADE) arcadeBridge();
+})();
+
+// Whatever the shell says about signing in is shown on the card that is open at
+// the time: the title card before a run, the result card after one.
+function showArcadeNote(){
+  const t=(window.RexyArcade && window.RexyArcade.note) || '';
+  const host=document.querySelector('#card .arcnote');
+  if(host){ host.textContent=t; return; }
+  if(t && rp.state==='menu') rp.menu();
+}
+
+// ============================================================
+// Arcade bridge. Only runs when embedded in the Rexy Arcade shell (same
+// origin), where it reuses the shell's Supabase session. Standalone and in
+// test play none of this runs and the local leaderboard is all there is.
+// ============================================================
+async function arcadeBridge(){
+  try {
+    const Rexy = await import('../../lib/rexy-leaderboard.js');
+    await Rexy.init();
+    CONTROLS = Rexy.CONTROLS;      // the result card builds a picker per player from this
+
+    window.RexyArcade = {
+      active: true,
+      displayName: null,
+      note: '',
+      async submit(totalSeconds, control, playerName) {
+        // The board ranks high-to-low, so a time trial submits base minus the
+        // elapsed milliseconds. games.json turns it back into a time for display.
+        const score = Math.max(0, SCORE_BASE - Math.round(totalSeconds * 1000));
+        const r = await Rexy.submitScore(GAME_ID, control, score, {
+          meta: { total_ms: Math.round(totalSeconds * 1000), track: GAME_ID },
+          playerName: playerName || null
+        });
+        try {
+          window.parent.postMessage({ type: 'rexy:gameover', id: GAME_ID, score, control, rank: r.rank }, location.origin);
+        } catch (e) {}
+        return r;
+      }
+    };
+
+    // The shell tells us who is signed in, and again whenever that changes.
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin) return;
+      const d = e.data;
+      if (!d || d.type !== 'rexy:auth') return;
+      window.RexyArcade.displayName = d.displayName || null;
+      window.RexyArcade.note = d.signedIn
+        ? (d.displayName ? '' : 'Choose a display name in the arcade header first.')
+        : 'Sign in from the arcade header to post to the global board.';
+      showArcadeNote();
+    });
+
+    const u = await Rexy.getUser();
+    if (!u) {
+      window.RexyArcade.note = 'Sign in from the arcade header to post to the global board.';
+      try { window.parent.postMessage({ type: 'rexy:needsauth', id: GAME_ID }, location.origin); } catch (e) {}
+    } else {
+      const p = await Rexy.getProfile();
+      window.RexyArcade.displayName = p && p.display_name;
+    }
+    showArcadeNote();
+  } catch (e) {
+    window.RexyArcade = { active: false, note: 'Global board unavailable: ' + (e.message || e) };
+    showArcadeNote();
+  }
+}
+</script>

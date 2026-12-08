@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Rexy Players kit demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d2a17;font-family:Fredoka,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block}
+/* the game's own HUD bits go inside each player's pane (rp.pane(i)) */
+.cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.score{position:absolute;left:calc(16px + var(--sl));top:16px;color:#fff;font-size:22px;font-weight:700;text-shadow:0 2px 3px rgba(0,0,0,.4);background:rgba(0,0,0,.35);border-radius:12px;padding:6px 12px}
+.rxp-pane[data-i="1"] .score{left:auto;right:76px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { createPlayers } from './rexy-players.js';
+
+// ---- a tiny 3D game: knock the blocks off the wall ----
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fd0ff');
+scene.add(new THREE.HemisphereLight('#fff', '#4a6', 1.2));
+const sun = new THREE.DirectionalLight('#fff', 1.5); sun.position.set(3, 6, 4); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: '#6c9a45' })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+let blocks = [];
+function resetBlocks() {
+  blocks.forEach(b => scene.remove(b)); blocks = [];
+  for (let x = -4; x <= 4; x++) for (let y = 0; y < 4; y++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL((x + 4) / 9, 0.6, 0.55) }));
+    b.position.set(x, 0.4 + y * 0.85, -10); b.userData.v = null; scene.add(b); blocks.push(b);
+  }
+}
+const balls = [];
+const players = [0, 1].map(i => {
+  const cam = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
+  cam.position.set(i ? 0.8 : -0.8, 1.4, 2); cam.rotation.order = 'YXZ';
+  return { i, cam, yaw: 0, pitch: 0.05, score: 0, fov: 70 };
+});
+
+const rp = createPlayers({
+  id: 'kitdemo', canvas: renderer.domElement,
+  title: 'Block Knocker',          // or logo: 'my-game-logo.webp'
+  actions: [
+    { id: 'fire', label: 'Fire', verb: 'shoot', keys: ['KeyX', 'Comma'], pad: 'RT', shared: ['LT', 'RT'], mouse: 0, touch: 'FIRE' },
+    { id: 'zoom', label: 'Zoom', verb: 'zoom on and off', keys: ['KeyZ', 'KeyM'], pad: 'LT', shared: ['LB', 'RB'], mouse: 2, touch: 'AIM', latch: true },
+  ],
+  howTo: () => [['🎯', 'Knock <b>every block</b> off the wall.'], ['⏱️', 'Demo of the shared Rexy Arcade 1 / 2 player kit.']],
+  pauseInfo: () => players.slice(0, rp.count).map(p => `P${p.i + 1} ${p.score}`).join(' · '),
+  onStart: n => { resetBlocks(); players.forEach(p => { p.score = 0; p.yaw = 0; p.pitch = 0.05; }); updateHud(); },
+});
+const huds = players.map(p => {
+  const pane = rp.pane(p.i);
+  pane.insertAdjacentHTML('beforeend', '<div class="cross"></div><div class="score">0</div>');
+  return pane.querySelector('.score');
+});
+const updateHud = () => players.forEach(p => huds[p.i].textContent = (rp.twoP ? 'P' + (p.i + 1) + ' ' : '') + p.score);
+
+function shoot(p) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshLambertMaterial({ color: p.i ? '#f2c230' : '#7cc63a' }));
+  m.position.copy(p.cam.position);
+  m.userData = { v: new THREE.Vector3(0, 0, -1).applyEuler(p.cam.rotation).multiplyScalar(22), owner: p, t: 0 };
+  scene.add(m); balls.push(m);
+}
+let last = performance.now();
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  for (const inp of rp.poll(dt)) {
+    const p = players[inp.i], zk = p.cam.fov / 70;
+    p.yaw -= inp.aim.x * zk; p.pitch = Math.max(-0.75, Math.min(0.95, p.pitch - inp.aim.y * zk));
+    if (inp.pressed.fire) shoot(p);
+    p.fov += ((inp.held.zoom ? 25 : 70) - p.fov) * Math.min(1, dt * 12);
+  }
+  if (rp.state === 'play') {
+    for (const b of balls) {
+      const u = b.userData; u.t += dt; u.v.y -= 9.8 * dt; b.position.addScaledVector(u.v, dt);
+      for (const k of blocks) if (!k.userData.v && k.position.distanceTo(b.position) < 0.55) { k.userData.v = u.v.clone().multiplyScalar(0.4).add(new THREE.Vector3(0, 3, 0)); u.owner.score++; updateHud(); }
+    }
+    for (const k of blocks) if (k.userData.v) { k.userData.v.y -= 9.8 * dt; k.position.addScaledVector(k.userData.v, dt); k.rotation.x += dt * 3; }
+    for (let j = balls.length - 1; j >= 0; j--) if (balls[j].userData.t > 3) { scene.remove(balls[j]); balls.splice(j, 1); }
+    if (blocks.length && blocks.every(k => k.userData.v)) {
+      rp.end();
+      const [a, b] = players;
+      rp.showCard(`<h2>Wall cleared!</h2><div class="sub">${rp.twoP ? (a.score === b.score ? "It's a draw!" : (a.score > b.score ? 'Player 1' : 'Player 2') + ' wins!') : a.score + ' blocks'}</div>
+        <div class="rxp-modes"><button data-m="again">Play again</button><button class="ghost" data-m="menu">Menu</button></div>`,
+        m => m === 'again' ? rp.start(rp.count) : rp.menu());
+    }
+  }
+  // draw: one view in 1 player, two halves in 2 players
+  const W = innerWidth, H = innerHeight;
+  renderer.setScissorTest(true);
+  for (let i = 0; i < rp.count; i++) {
+    const p = players[i], v = rp.viewport(i);
+    p.cam.rotation.set(p.pitch, p.yaw, 0); p.cam.aspect = v.w / v.h; p.cam.updateProjectionMatrix();
+    renderer.setViewport(v.x, H - v.y - v.h, v.w, v.h); renderer.setScissor(v.x, H - v.y - v.h, v.w, v.h);
+    renderer.render(scene, p.cam);
+  }
+}
+const resize = () => renderer.setSize(innerWidth, innerHeight);
+addEventListener('resize', resize); resize();
+window.rp = rp; window.players = players; window.balls = balls;   // for testing
+resetBlocks(); rp.menu(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

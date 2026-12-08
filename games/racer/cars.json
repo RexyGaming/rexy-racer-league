@@ -1,0 +1,154 @@
+{
+  "format": "rexy-cars",
+  "version": 1,
+  "note": "Rob: the names, quips and stats live here, not in the code. Edit this file and reload - the picker reads it every time. Each car can have up to three pieces of art in cars/: <id>.png is the flat badge (used for the picker and the track when nothing better exists); \"menu\" is the 3D pixel-art badge the picker prefers; \"anim\" is the sprite sheet that drives it on the track. Send a new gif and it gets turned into one of those sheets.",
+  "statNote": "Every one of them goes exactly the same speed and handles exactly the same - they are all driven by the Rexy Wheels. The numbers are for show.",
+  "bars": [
+    "Top Speed",
+    "Acceleration",
+    "Handling",
+    "Toughness"
+  ],
+  "cars": [
+    {
+      "id": "f1-racer",
+      "name": "F1 Racer",
+      "stats": [
+        98,
+        92,
+        95,
+        35
+      ],
+      "quip": "Apexes aren't suggestions—they're personal space.",
+      "menu": "f1-racer-menu.png",
+      "anim": {
+        "file": "f1-racer-anim.png",
+        "frames": 30,
+        "fps": 10,
+        "k": 1.2026
+      }
+    },
+    {
+      "id": "drifter",
+      "name": "Drifter",
+      "stats": [
+        84,
+        88,
+        99,
+        55
+      ],
+      "quip": "Going straight is boring; sideways is a lifestyle."
+    },
+    {
+      "id": "monster",
+      "name": "Monster",
+      "stats": [
+        68,
+        62,
+        48,
+        98
+      ],
+      "quip": "Roads? Where we're going, we just crush right through them."
+    },
+    {
+      "id": "buggy",
+      "name": "Buggy",
+      "stats": [
+        76,
+        85,
+        86,
+        70
+      ],
+      "quip": "If the suspension isn't bouncing off the bump stops, you're not trying."
+    },
+    {
+      "id": "hover",
+      "name": "Hover",
+      "stats": [
+        94,
+        90,
+        82,
+        45
+      ],
+      "quip": "Friction is a myth invented by people who still need tires."
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "stats": [
+        64,
+        52,
+        58,
+        94
+      ],
+      "quip": "Mind the boiler pressure—and whatever you do, don't stand behind the exhaust."
+    },
+    {
+      "id": "cop",
+      "name": "Cop",
+      "stats": [
+        87,
+        84,
+        80,
+        78
+      ],
+      "quip": "Pull over! No, actually, stay on the track so I can catch you."
+    },
+    {
+      "id": "toxic",
+      "name": "Toxic",
+      "stats": [
+        81,
+        83,
+        75,
+        74
+      ],
+      "quip": "Don't breathe in the slipstream unless you want a third headlight."
+    },
+    {
+      "id": "kart",
+      "name": "Kart",
+      "stats": [
+        72,
+        96,
+        94,
+        40
+      ],
+      "quip": "Small frame, big ego, and a flag that says I'm already winning."
+    },
+    {
+      "id": "rat-rod",
+      "name": "Rat Rod",
+      "stats": [
+        85,
+        89,
+        60,
+        86
+      ],
+      "quip": "It's not rust—it's character held together by pure spite and headers."
+    },
+    {
+      "id": "volt",
+      "name": "Volt",
+      "stats": [
+        96,
+        100,
+        88,
+        50
+      ],
+      "quip": "Zero to redline before you even blink."
+    },
+    {
+      "id": "dozer",
+      "name": "Dozer",
+      "stats": [
+        54,
+        48,
+        42,
+        100
+      ],
+      "quip": "I don't brake for corners—I reshape them."
+    }
+  ],
+  "animNote": "anim.file is one row of square frames. anim.k is how much bigger than the car's own circle each frame is drawn, so the flames can hang off the back without pushing the car about: the badge is 2/k of the frame across. anim.fps is how fast it loops. The sheet is rotated whole, so whatever is in it faces the way you are driving."
+}

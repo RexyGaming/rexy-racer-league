@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" class="theme-auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rexy Arcade</title>
+<meta name="theme-color" content="#131822">
+<link rel="stylesheet" href="lib/rexy-theme.css">
+<link rel="stylesheet" href="arcade.css">
+</head>
+<body>
+
+<!-- the header stays dark in light mode: the logo's gold "arcade" washes out on white -->
+<header class="topbar theme-dark">
+  <div class="brand" id="brandHome" role="button" tabindex="0" title="Back to the arcade">
+    <span class="mark" title="Clappy" aria-label="Clappy"></span>
+    <h1 class="wordmark"><img src="art/rexy-arcade-logo.png" alt="Rexy Arcade" width="1200" height="596"></h1>
+    <div class="tagline faint">Mini-games &amp; global leaderboards</div>
+  </div>
+
+  <div class="authbar" id="authbar">
+    <span class="status-dot" id="authDot" title="connecting"></span>
+    <span class="who muted" id="whoami">Connecting&hellip;</span>
+    <button id="btnAuth" class="hidden">Sign in</button>
+  </div>
+</header>
+
+<!-- sign-in / profile drawer -->
+<div class="drawer hidden" id="drawer">
+  <div class="card drawerCard">
+    <div id="signedOut">
+      <div class="section-label">Sign in</div>
+      <p class="muted small">
+        Signing in once here carries through to every game, so your scores land on
+        the global boards under one name.
+      </p>
+      <label for="email">Email</label>
+      <input type="email" id="email" placeholder="you@example.com" autocomplete="email">
+      <label for="pw">Password</label>
+      <input type="password" id="pw" placeholder="If you've set one" autocomplete="current-password">
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="btnPw">Sign in</button>
+        <button id="btnGoogle">Google</button>
+      </div>
+      <div class="hr"></div>
+      <p class="muted small">
+        First time, or forgotten it? A link signs you in without a password —
+        then set one from your profile so you don't need email again.
+      </p>
+      <div class="row">
+        <button id="btnMagic">Email me a link</button>
+        <button id="btnCloseA">Close</button>
+      </div>
+    </div>
+
+    <div id="signedIn" class="hidden">
+      <div class="section-label gold">Your profile</div>
+      <p class="muted small">
+        Signed in as <span class="mono" id="userEmail"></span>.
+        Your display name is what shows on the leaderboards.
+      </p>
+      <label for="dname">Display name</label>
+      <input type="text" id="dname" maxlength="24" placeholder="2–24 characters">
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="btnSaveName">Save name</button>
+      </div>
+
+      <div class="hr"></div>
+      <label for="pwNew">Set a password</label>
+      <input type="password" id="pwNew" placeholder="At least 8 characters" autocomplete="new-password">
+      <p class="muted small" style="margin-top:6px">
+        Optional, but it means you can sign straight back in on this or any other
+        device without waiting for an email.
+      </p>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="btnSetPw">Save password</button>
+        <button id="btnSignOut">Sign out</button>
+        <button id="btnCloseB">Close</button>
+      </div>
+    </div>
+
+    <div class="status" id="status" style="margin-top:14px">Ready.</div>
+  </div>
+</div>
+
+<!-- ---------- home: game grid ---------- -->
+<main class="wrap" id="viewHome">
+  <div class="section-label blue">Games</div>
+  <div id="grid">
+    <div class="grid"><div class="placeholder muted">Loading games&hellip;</div></div>
+  </div>
+</main>
+
+<!-- ---------- game view ---------- -->
+<main class="wrap hidden" id="viewGame">
+  <div class="gameTop">
+    <button id="btnBack">&larr; Arcade</button>
+    <div class="gameTitle">
+      <h2 id="gTitle"></h2>
+      <div class="faint small" id="gCredit"></div>
+    </div>
+    <button id="btnGameFull">Full screen</button>
+  </div>
+
+  <div class="gameLayout">
+    <div class="screen" id="screen">
+      <iframe id="gameFrame" title="game" allow="pointer-lock; fullscreen; gamepad"></iframe>
+    </div>
+
+    <aside class="card boardPanel">
+      <div class="section-label gold" style="margin-top:0">Leaderboard</div>
+
+      <label for="fControl">Control</label>
+      <select id="fControl"></select>
+
+      <label>Period</label>
+      <div class="row seg" id="fPeriod">
+        <button data-p="all" class="on">All time</button>
+        <button data-p="week">Week</button>
+        <button data-p="day">Today</button>
+      </div>
+
+      <div class="boardScroll">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th style="text-align:right">Score</th><th></th></tr></thead>
+          <tbody id="boardBody"></tbody>
+        </table>
+      </div>
+
+      <div class="status" id="boardStatus" style="margin-top:12px">&nbsp;</div>
+    </aside>
+  </div>
+</main>
+
+<script type="module" src="arcade.js"></script>
+</body>
+</html>

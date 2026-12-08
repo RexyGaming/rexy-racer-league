@@ -1,0 +1,5 @@
+# Game folders outside Rexy Arcade/games/ that use the Rexy Players kit, one full path per line.
+# tools/update-players-kit.mjs copies the latest kit into each of these as well as every games/<id>/ that has it.
+# Add a line when a new game is started, e.g.
+#   C:\Dev\Sandbox\My New Game
+C:\Dev\Sandbox\Pea Shooter
